@@ -11,4 +11,5 @@ var (
 	ErrUnsafeDirectory       = errors.New("execsafe: unsafe working directory")
 	ErrUnsafeEnv             = errors.New("execsafe: unsafe environment override")
 	ErrUnsafeRisk            = errors.New("execsafe: unsafe risk metadata")
+	ErrCommandFailed         = errors.New("execsafe: command failed")
 )

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/buger/jsonparser"
+	"github.com/jesseduffield/lazynpm/internal/domain/packagejson"
 	"github.com/jesseduffield/lazynpm/pkg/config"
 	"github.com/jesseduffield/lazynpm/pkg/i18n"
 	"github.com/sirupsen/logrus"
@@ -83,7 +84,7 @@ func (m *NpmManager) GetPackages(paths []string, previousPackages []*Package) ([
 			m.Log.Error(err)
 			continue
 		}
-		pkgConfig, err := UnmarshalPackageConfig(file, previousPackageConfigMap[path])
+		pkgConfig, err := packagejson.UnmarshalPackageConfig(file, previousPackageConfigMap[path])
 		if err != nil {
 			return nil, err
 		}
@@ -149,7 +150,7 @@ func (m *NpmManager) GetDeps(currentPkg *Package, previousDeps []*Dependency) ([
 			continue
 		}
 
-		pkgConfig, err := UnmarshalPackageConfig(file, dep.PackageConfig)
+		pkgConfig, err := packagejson.UnmarshalPackageConfig(file, dep.PackageConfig)
 		if err != nil {
 			dep.PackageConfig = nil
 			// swallowing error

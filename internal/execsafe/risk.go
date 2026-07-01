@@ -17,6 +17,7 @@ type RiskInfo struct {
 	Category             RiskCategory
 	RequiresConfirmation bool
 	Reasons              []string
+	Warnings             []ScriptWarning
 }
 
 func ClassifyRisk(kind pm.CommandKind) RiskInfo {

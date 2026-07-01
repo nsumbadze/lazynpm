@@ -110,6 +110,18 @@ func TestUnmarshalPackageConfig_returnsErrorWhenJSONIsInvalid(t *testing.T) {
 	assert.Nil(t, config)
 }
 
+func TestUnmarshalPackageConfig_returnsErrorWhenJSONHasTrailingJunk(t *testing.T) {
+	// Given
+	r := strings.NewReader(`{"name":"ok"} trailing-junk`)
+
+	// When
+	config, err := UnmarshalPackageConfig(r, nil)
+
+	// Then
+	assert.Error(t, err)
+	assert.Nil(t, config)
+}
+
 func TestUnmarshalPackageConfig_reusesPreviousConfigWhenContentHashMatches(t *testing.T) {
 	// Given
 	previous, err := UnmarshalPackageConfig(strings.NewReader(`{"name":"pkg"}`), nil)

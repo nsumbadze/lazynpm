@@ -3,10 +3,14 @@ package packagejson
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
+	"errors"
 	"io"
 
 	"github.com/buger/jsonparser"
 )
+
+var errInvalidPackageJSON = errors.New("packagejson: invalid json")
 
 type stringMapping struct {
 	path []string
@@ -17,6 +21,9 @@ func UnmarshalPackageConfig(r io.Reader, previousPackageConfig *PackageConfig) (
 	configData, sha, err := readPackageConfig(r)
 	if err != nil {
 		return nil, err
+	}
+	if !json.Valid(configData) {
+		return nil, errInvalidPackageJSON
 	}
 	if previousPackageConfig != nil && bytes.Equal(sha, previousPackageConfig.Sha) {
 		return previousPackageConfig, nil

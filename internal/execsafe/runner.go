@@ -45,7 +45,7 @@ func (e *CommandExitError) Is(target error) bool {
 func (Runner) Run(ctx context.Context, command ValidatedCommandSpec, streams RunStreams) (RunResult, error) {
 	executable := command.ResolvedExecutable
 	if executable == "" {
-		executable = command.Spec.Executable
+		return RunResult{ExitCode: commandExitUnknown}, fmt.Errorf("command %q was not resolved before execution: %w", command.Spec.Executable, ErrInvalidExecutable)
 	}
 	args := append([]string(nil), command.Spec.Args...)
 	cmd := exec.CommandContext(ctx, executable, args...)

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -97,6 +98,33 @@ func TestRunner_Run_returnsExitError_whenValidatedSpecExitsNonZero(t *testing.T)
 	}
 	assert.Equal(t, 7, exitErr.ExitCode)
 	assert.Equal(t, spec.ResolvedExecutable, exitErr.Executable)
+}
+
+func TestRunner_Run_rejectsCommand_whenBareExecutableWasNotResolved(t *testing.T) {
+	// Given: a fake executable is available on PATH, but the command was not resolved by validation.
+	binDir := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "executed")
+	fakeExecutable := filepath.Join(binDir, "execsafe-unresolved")
+	if !assert.NoError(t, os.WriteFile(fakeExecutable, []byte("#!/bin/sh\nprintf executed > \"$1\"\n"), 0o755)) {
+		return
+	}
+	t.Setenv("PATH", binDir)
+	spec := ValidatedCommandSpec{Spec: pm.CommandSpec{
+		Executable: "execsafe-unresolved",
+		Args:       []string{marker},
+		Dir:        t.TempDir(),
+		Kind:       pm.CommandKindPack,
+		Risk:       pm.RiskLevelLow,
+	}}
+	runner := Runner{}
+
+	// When: the runner receives the unresolved command spec.
+	_, err := runner.Run(context.Background(), spec, RunStreams{})
+
+	// Then: the command is rejected before execution instead of falling back to PATH lookup.
+	assert.True(t, errors.Is(err, ErrInvalidExecutable))
+	_, statErr := os.Stat(marker)
+	assert.True(t, errors.Is(statErr, os.ErrNotExist))
 }
 
 func TestRunner_Run_terminatesChild_whenContextIsCanceled(t *testing.T) {

@@ -165,6 +165,7 @@ func TestValidateScriptName_acceptsSafeName_whenPackageJSONKeyIsArgvToken(t *tes
 func TestValidateCommandSpec_acceptsNpmSpec_whenExecutableDirEnvAndArgsAreSafe(t *testing.T) {
 	// Given: a project root and typed npm add command spec.
 	root := t.TempDir()
+	resolvedExecutable := fakePathExecutable(t, "npm")
 	spec := pm.NewNPM().Add(pm.NewProjectRef(root), pm.NewDependencySpec("react@18"))
 	spec.Env = []string{"NPM_CONFIG_REGISTRY=https://registry.npmjs.org/"}
 	policy := CommandPolicy{
@@ -181,9 +182,22 @@ func TestValidateCommandSpec_acceptsNpmSpec_whenExecutableDirEnvAndArgsAreSafe(t
 		return
 	}
 	assert.Equal(t, spec, got.Spec)
+	assert.Equal(t, resolvedExecutable, got.ResolvedExecutable)
 	assert.Equal(t, RiskCategoryLifecycle, got.Risk.Category)
 	assert.True(t, got.Risk.RequiresConfirmation)
 	assert.Contains(t, got.Risk.Reasons, "package-manager lifecycle scripts may run")
+}
+
+func TestValidateCommandSpec_rejectsBareExecutable_whenExecutableCannotResolve(t *testing.T) {
+	// Given: an allowlisted bare executable that is absent from PATH.
+	t.Setenv("PATH", t.TempDir())
+	spec := pm.CommandSpec{Executable: "npm", Args: []string{"pack"}, Kind: pm.CommandKindPack, Risk: pm.RiskLevelLow}
+
+	// When: command spec validation resolves the executable.
+	_, err := ValidateCommandSpec(spec, CommandPolicy{AllowedExecutables: []string{"npm"}})
+
+	// Then: validation rejects the unresolved command before it can reach Runner.Run.
+	assert.True(t, errors.Is(err, ErrInvalidExecutable))
 }
 
 func TestValidateCommandSpec_rejectsShellExecutable_whenShellStringWouldBeNeeded(t *testing.T) {
@@ -210,6 +224,7 @@ func TestValidateCommandSpec_rejectsPathExecutableByDefault_whenExecutableContai
 
 func TestValidateCommandSpec_rejectsDirectoryOutsideAllowedRoot_whenDirEscapesProject(t *testing.T) {
 	// Given: an allowed root and a sibling directory outside it.
+	fakePathExecutable(t, "npm")
 	base := t.TempDir()
 	root := filepath.Join(base, "project")
 	outside := filepath.Join(base, "outside")
@@ -230,6 +245,7 @@ func TestValidateCommandSpec_rejectsDirectoryOutsideAllowedRoot_whenDirEscapesPr
 
 func TestValidateCommandSpec_rejectsEnvironmentOverride_whenKeyIsNotAllowlisted(t *testing.T) {
 	// Given: a command spec with an arbitrary environment override.
+	fakePathExecutable(t, "npm")
 	spec := pm.CommandSpec{Executable: "npm", Args: []string{"audit", "--json"}, Env: []string{"NODE_OPTIONS=--require=/tmp/pwn"}, Kind: pm.CommandKindAudit, Risk: pm.RiskLevelLow}
 
 	// When: command spec validation checks env overrides.
@@ -272,6 +288,7 @@ func TestClassifyRisk_requiresConfirmation_whenCommandCanMutateOrRunLifecycleScr
 
 func TestValidateCommandSpec_rejectsLowRiskInstall_whenSpecUnderratesLifecycleRisk(t *testing.T) {
 	// Given: an install command spec with a lower risk than lifecycle execution requires.
+	fakePathExecutable(t, "npm")
 	spec := pm.CommandSpec{Executable: "npm", Args: []string{"install"}, Kind: pm.CommandKindInstall, Risk: pm.RiskLevelLow}
 
 	// When: command spec validation compares declared and classified risk.
@@ -279,4 +296,15 @@ func TestValidateCommandSpec_rejectsLowRiskInstall_whenSpecUnderratesLifecycleRi
 
 	// Then: underrated lifecycle commands are rejected.
 	assert.True(t, errors.Is(err, ErrUnsafeRisk))
+}
+
+func fakePathExecutable(t *testing.T, name string) string {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, name)
+	if !assert.NoError(t, os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755)) {
+		t.FailNow()
+	}
+	t.Setenv("PATH", dir)
+	return path
 }

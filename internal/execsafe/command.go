@@ -16,7 +16,6 @@ type CommandPolicy struct {
 	AllowedRoots         []string
 	AllowedEnv           []string
 	AllowExecutablePaths bool
-	ResolveExecutable    bool
 }
 
 type ValidatedCommandSpec struct {
@@ -64,9 +63,6 @@ func validateExecutable(executable string, args []string, policy CommandPolicy) 
 	}
 	if !isAllowedExecutable(executable, policy.AllowedExecutables) {
 		return "", fmt.Errorf("executable %q is not allowlisted: %w", executable, ErrInvalidExecutable)
-	}
-	if !policy.ResolveExecutable {
-		return "", nil
 	}
 	resolved, err := exec.LookPath(executable)
 	if err != nil {

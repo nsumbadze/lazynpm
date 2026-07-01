@@ -243,15 +243,15 @@ func TestValidateCommandSpec_rejectsDirectoryOutsideAllowedRoot_whenDirEscapesPr
 	assert.True(t, errors.Is(err, ErrUnsafeDirectory))
 }
 
-func TestValidateCommandSpec_rejectsEnvironmentOverride_whenKeyIsNotAllowlisted(t *testing.T) {
-	// Given: a command spec with an arbitrary environment override.
+func TestValidateCommandSpec_rejectsNodeOptionsOverride_whenEnvKeyIsNotAllowlisted(t *testing.T) {
+	// Given: a command spec with a NODE_OPTIONS preload override that must never pass as arbitrary env.
 	fakePathExecutable(t, "npm")
 	spec := pm.CommandSpec{Executable: "npm", Args: []string{"audit", "--json"}, Env: []string{"NODE_OPTIONS=--require=/tmp/pwn"}, Kind: pm.CommandKindAudit, Risk: pm.RiskLevelLow}
 
-	// When: command spec validation checks env overrides.
+	// When: command spec validation checks allowlisted env override keys.
 	_, err := ValidateCommandSpec(spec, CommandPolicy{AllowedExecutables: []string{"npm"}, AllowedEnv: []string{"NPM_CONFIG_REGISTRY"}})
 
-	// Then: non-allowlisted env keys are rejected.
+	// Then: the unsafe NODE_OPTIONS override is rejected before runner execution.
 	assert.True(t, errors.Is(err, ErrUnsafeEnv))
 }
 

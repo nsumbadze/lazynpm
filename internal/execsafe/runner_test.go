@@ -78,6 +78,40 @@ func TestRunner_Run_streamsStdoutAndStderr_whenValidatedSpecWritesBothStreams(t 
 	assert.Contains(t, stderr.String(), strings.Repeat("e", 128*1024))
 }
 
+func TestRunner_Run_appliesAllowlistedEnvOverridesOnInheritedEnvironment_whenValidatedSpecProvidesEnv(t *testing.T) {
+	// Given: a parent environment variable and a validated helper-process spec with one allowlisted override.
+	t.Setenv("EXECSAFE_INHERITED_FROM_PARENT", "inherited")
+	dir := t.TempDir()
+	spec := pm.CommandSpec{
+		Executable: os.Args[0],
+		Args:       []string{"-test.run=TestRunnerHelperProcess", "--", "env"},
+		Dir:        dir,
+		Env:        []string{"EXECSAFE_HELPER_PROCESS=1", "EXECSAFE_ALLOWED_OVERRIDE=override"},
+		Kind:       pm.CommandKindPack,
+		Risk:       pm.RiskLevelLow,
+	}
+	validated, err := ValidateCommandSpec(spec, CommandPolicy{
+		AllowedRoots:         []string{dir},
+		AllowedEnv:           []string{"EXECSAFE_HELPER_PROCESS", "EXECSAFE_ALLOWED_OVERRIDE"},
+		AllowExecutablePaths: true,
+	})
+	if !assert.NoError(t, err) {
+		return
+	}
+	var stdout bytes.Buffer
+	runner := Runner{}
+
+	// When: the runner executes the spec with inherited environment plus allowlisted overrides.
+	result, err := runner.Run(context.Background(), validated, RunStreams{Stdout: &stdout})
+
+	// Then: the child sees both inherited parent env and the validated override; no isolation is claimed.
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Equal(t, 0, result.ExitCode)
+	assert.Equal(t, "inherited\noverride\n", stdout.String())
+}
+
 func TestRunner_Run_returnsExitError_whenValidatedSpecExitsNonZero(t *testing.T) {
 	// Given: a validated helper process that exits with a specific failure code.
 	spec := validatedRunnerHelperSpec(t, "fail")
@@ -212,6 +246,10 @@ func TestRunnerHelperProcess(t *testing.T) {
 		fmt.Fprint(os.Stdout, strings.Repeat("o", 128*1024))
 		fmt.Fprintln(os.Stderr, "stderr:begin")
 		fmt.Fprint(os.Stderr, strings.Repeat("e", 128*1024))
+		os.Exit(0)
+	case "env":
+		fmt.Fprintln(os.Stdout, os.Getenv("EXECSAFE_INHERITED_FROM_PARENT"))
+		fmt.Fprintln(os.Stdout, os.Getenv("EXECSAFE_ALLOWED_OVERRIDE"))
 		os.Exit(0)
 	case "fail":
 		os.Exit(7)

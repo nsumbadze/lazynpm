@@ -51,7 +51,9 @@ func (Runner) Run(ctx context.Context, command ValidatedCommandSpec, streams Run
 	cmd := exec.CommandContext(ctx, executable, args...)
 	cmd.Dir = command.Spec.Dir
 	if len(command.Spec.Env) > 0 {
-		cmd.Env = append(os.Environ(), command.Spec.Env...)
+		// CommandSpec.Env is a validated allowlist of overrides layered on the inherited environment, not a complete isolated child environment.
+		inheritedEnvWithAllowlistedOverrides := append(os.Environ(), command.Spec.Env...)
+		cmd.Env = inheritedEnvWithAllowlistedOverrides
 	}
 	cmd.Stdout = streams.Stdout
 	cmd.Stderr = streams.Stderr

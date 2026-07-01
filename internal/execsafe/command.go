@@ -12,8 +12,9 @@ import (
 )
 
 type CommandPolicy struct {
-	AllowedExecutables   []string
-	AllowedRoots         []string
+	AllowedExecutables []string
+	AllowedRoots       []string
+	// AllowedEnv names the only CommandSpec.Env keys that may override inherited child environment values.
 	AllowedEnv           []string
 	AllowExecutablePaths bool
 }

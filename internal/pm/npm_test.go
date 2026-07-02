@@ -1,6 +1,7 @@
 package pm
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,7 +28,7 @@ func TestNPM_CommandSpecs_returnArgvTokens(t *testing.T) {
 			},
 		},
 		{
-			name: "add keeps dependency spec as one argv token",
+			name: "add production dependency keeps dependency spec as one argv token",
 			build: func(manager PackageManager, project ProjectRef) CommandSpec {
 				return manager.Add(project, NewDependencySpec("react@18"))
 			},
@@ -38,6 +39,20 @@ func TestNPM_CommandSpecs_returnArgvTokens(t *testing.T) {
 				Kind:       CommandKindAdd,
 				Risk:       RiskLevelMedium,
 				Preview:    "npm install react@18",
+			},
+		},
+		{
+			name: "add dev dependency uses save dev flag before dependency spec",
+			build: func(manager PackageManager, project ProjectRef) CommandSpec {
+				return manager.AddDev(project, NewDependencySpec("typescript@^5"))
+			},
+			want: CommandSpec{
+				Executable: "npm",
+				Args:       []string{"install", "--save-dev", "typescript@^5"},
+				Dir:        "/workspace/app",
+				Kind:       CommandKindAdd,
+				Risk:       RiskLevelMedium,
+				Preview:    "npm install --save-dev typescript@^5",
 			},
 		},
 		{
@@ -130,7 +145,6 @@ func TestNPM_CommandSpecs_returnArgvTokens(t *testing.T) {
 	project := NewProjectRef("/workspace/app")
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			// Given: a typed npm package manager and project reference.
 
@@ -139,8 +153,17 @@ func TestNPM_CommandSpecs_returnArgvTokens(t *testing.T) {
 
 			// Then: the spec contains executable plus argv tokens, never a shell string.
 			assert.Equal(t, tt.want, got)
+			assert.Equal(t, previewFromTokens(got.Executable, got.Args), got.Preview)
+			assert.NotContains(t, []string{"sh", "bash", "cmd", "powershell"}, got.Executable)
 		})
 	}
+}
+
+func previewFromTokens(executable string, args []string) string {
+	tokens := make([]string, 0, len(args)+1)
+	tokens = append(tokens, executable)
+	tokens = append(tokens, args...)
+	return strings.Join(tokens, " ")
 }
 
 func TestNPM_Metadata_identifiesNPM(t *testing.T) {

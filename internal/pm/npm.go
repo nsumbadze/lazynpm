@@ -40,6 +40,14 @@ func (manager npmManager) Add(project ProjectRef, dependency DependencySpec) Com
 	})
 }
 
+func (manager npmManager) AddDev(project ProjectRef, dependency DependencySpec) CommandSpec {
+	return manager.spec(project, commandRequest{
+		kind: CommandKindAdd,
+		risk: RiskLevelMedium,
+		args: []string{"install", "--save-dev", dependency.String()},
+	})
+}
+
 func (manager npmManager) Remove(project ProjectRef, name PackageName) CommandSpec {
 	return manager.spec(project, commandRequest{
 		kind: CommandKindRemove,

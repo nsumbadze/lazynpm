@@ -12,17 +12,19 @@ const maxScriptCommandInspectionLength = 4096
 type ScriptWarningCode string
 
 const (
-	ScriptWarningCurlPipeShell       ScriptWarningCode = "curl_pipe_shell"
-	ScriptWarningWgetPipeShell       ScriptWarningCode = "wget_pipe_shell"
-	ScriptWarningRecursiveRemove     ScriptWarningCode = "recursive_remove"
-	ScriptWarningSudo                ScriptWarningCode = "sudo"
-	ScriptWarningEval                ScriptWarningCode = "eval"
-	ScriptWarningBase64PipeShell     ScriptWarningCode = "base64_pipe_shell"
-	ScriptWarningShellRCWrite        ScriptWarningCode = "shell_rc_write"
-	ScriptWarningDownloadExecute     ScriptWarningCode = "download_execute"
-	ScriptWarningChmodExecute        ScriptWarningCode = "chmod_execute"
-	ScriptWarningNodeEvalPayload     ScriptWarningCode = "node_eval_payload"
-	ScriptWarningLifecycleHomeAccess ScriptWarningCode = "lifecycle_home_access"
+	ScriptWarningCurlPipeShell        ScriptWarningCode = "curl_pipe_shell"
+	ScriptWarningWgetPipeShell        ScriptWarningCode = "wget_pipe_shell"
+	ScriptWarningRecursiveRemove      ScriptWarningCode = "recursive_remove"
+	ScriptWarningSudo                 ScriptWarningCode = "sudo"
+	ScriptWarningEval                 ScriptWarningCode = "eval"
+	ScriptWarningBase64PipeShell      ScriptWarningCode = "base64_pipe_shell"
+	ScriptWarningShellRCWrite         ScriptWarningCode = "shell_rc_write"
+	ScriptWarningDownloadExecute      ScriptWarningCode = "download_execute"
+	ScriptWarningChmodExecute         ScriptWarningCode = "chmod_execute"
+	ScriptWarningNodeEvalPayload      ScriptWarningCode = "node_eval_payload"
+	ScriptWarningShellExecution       ScriptWarningCode = "shell_execution"
+	ScriptWarningShellDownloadCommand ScriptWarningCode = "shell_download_command"
+	ScriptWarningLifecycleHomeAccess  ScriptWarningCode = "lifecycle_home_access"
 )
 
 type ScriptWarning struct {
@@ -42,12 +44,14 @@ type scriptWarningRule struct {
 }
 
 var scriptWarningRules = []scriptWarningRule{
-	{ScriptWarningCurlPipeShell, "script downloads with curl and pipes to a shell", regexp.MustCompile(`\bcurl\b[^|]*\|\s*(?:sh|bash)\b`)},
-	{ScriptWarningWgetPipeShell, "script downloads with wget and pipes to a shell", regexp.MustCompile(`\bwget\b[^|]*\|\s*(?:sh|bash)\b`)},
-	{ScriptWarningRecursiveRemove, "script recursively removes files", regexp.MustCompile(`\brm\s+-[^\s]*r[^\s]*f\b|\brm\s+-[^\s]*f[^\s]*r\b`)},
+	{ScriptWarningCurlPipeShell, "script downloads with curl and pipes to a shell", regexp.MustCompile(`\bcurl\b[^|]*\|\s*(?:/(?:usr/)?bin/)?(?:sh|bash)\b`)},
+	{ScriptWarningWgetPipeShell, "script downloads with wget and pipes to a shell", regexp.MustCompile(`\bwget\b[^|]*\|\s*(?:/(?:usr/)?bin/)?(?:sh|bash)\b`)},
+	{ScriptWarningRecursiveRemove, "script recursively removes files", regexp.MustCompile(`\brm\s+(?:(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*)\b|(?:-[a-z]*r[a-z]*|--recursive)\b\s+(?:-[a-z]*f[a-z]*|--force)\b|(?:-[a-z]*f[a-z]*|--force)\b\s+(?:-[a-z]*r[a-z]*|--recursive)\b)`)},
+	{ScriptWarningShellExecution, "script invokes a shell interpreter directly", regexp.MustCompile(`(?:^|[;&|]\s*)/(?:usr/)?bin/(?:sh|bash)\b`)},
+	{ScriptWarningShellDownloadCommand, "script asks a shell to run downloaded text", regexp.MustCompile(`(?:^|[;&|]\s*)(?:/(?:usr/)?bin/)?(?:sh|bash)\s+-c\b.*\b(?:curl|wget)\b`)},
 	{ScriptWarningSudo, "script invokes sudo", regexp.MustCompile(`\bsudo\b`)},
 	{ScriptWarningEval, "script evaluates dynamic shell text", regexp.MustCompile(`\beval\b`)},
-	{ScriptWarningBase64PipeShell, "script decodes base64 data and pipes it to a shell", regexp.MustCompile(`\bbase64\s+(?:-[^\s]*d[^\s]*|--decode)\b[^|]*\|\s*(?:sh|bash)\b`)},
+	{ScriptWarningBase64PipeShell, "script decodes base64 data and pipes it to a shell", regexp.MustCompile(`\bbase64\s+(?:-[^\s]*d[^\s]*|--decode)\b[^|]*\|\s*(?:/(?:usr/)?bin/)?(?:sh|bash)\b`)},
 	{ScriptWarningShellRCWrite, "script writes to a shell startup file", regexp.MustCompile(`(?:>|>>)\s*(?:~|\$home)/\.(?:bashrc|zshrc|profile|bash_profile)\b`)},
 	{ScriptWarningDownloadExecute, "script downloads a file and executes it", regexp.MustCompile(`\b(?:curl|wget)\b.*(?:\s-o\s+|\s--output\s+|\s--output-document=).*(&&|;).*\b(?:sh|bash|node)\b`)},
 	{ScriptWarningChmodExecute, "script marks a file executable and runs it", regexp.MustCompile(`\bchmod\s+\+x\b.*(&&|;).*\b(?:sh|bash|\./)`)},

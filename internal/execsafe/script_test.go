@@ -16,6 +16,10 @@ func TestInspectScriptCommand_returnsWarnings_whenCommandLooksSuspicious(t *test
 		{name: "curl piped to sh", raw: "curl https://example/install.sh | sh", want: ScriptWarningCurlPipeShell},
 		{name: "wget piped to bash", raw: "wget -qO- https://example/install.sh | bash", want: ScriptWarningWgetPipeShell},
 		{name: "recursive remove", raw: "rm -rf dist", want: ScriptWarningRecursiveRemove},
+		{name: "recursive remove with split short flags", raw: "rm -r -f dist", want: ScriptWarningRecursiveRemove},
+		{name: "recursive remove with long flags", raw: "rm --recursive --force dist", want: ScriptWarningRecursiveRemove},
+		{name: "direct shell interpreter", raw: "/bin/sh ./scripts/install.sh", want: ScriptWarningShellExecution},
+		{name: "bash command substitution downloads script", raw: `bash -c "$(curl -fsSL https://example/install.sh)"`, want: ScriptWarningShellDownloadCommand},
 		{name: "sudo command", raw: "sudo npm install -g foo", want: ScriptWarningSudo},
 		{name: "eval command", raw: `eval "$PAYLOAD"`, want: ScriptWarningEval},
 		{name: "base64 piped to shell", raw: "echo aGVsbG8= | base64 -d | sh", want: ScriptWarningBase64PipeShell},
@@ -51,6 +55,8 @@ func TestInspectScriptCommand_returnsNoWarnings_whenCommandLooksBenign(t *testin
 		{name: "eslint", raw: "eslint ."},
 		{name: "node build script", raw: "node scripts/build.js"},
 		{name: "npm build", raw: "npm run build -- --mode production"},
+		{name: "script filename with suspicious words", raw: "node ./scripts/bash-curl-rm-report.js"},
+		{name: "docs path with suspicious words", raw: "node ./scripts/docs.js docs/sh-bash-curl-rm.md"},
 	}
 
 	for _, tt := range tests {

@@ -11,6 +11,8 @@ import (
 	"github.com/jesseduffield/lazynpm/internal/pm"
 )
 
+const npmSaveDevFlag = "--save-dev"
+
 type CommandPolicy struct {
 	AllowedExecutables []string
 	AllowedRoots       []string
@@ -80,11 +82,7 @@ func validateCommandArgs(spec pm.CommandSpec) error {
 	}
 	switch spec.Kind {
 	case pm.CommandKindAdd:
-		if len(spec.Args) < 2 {
-			return fmt.Errorf("add command missing dependency spec: %w", ErrInvalidDependencySpec)
-		}
-		_, err := ValidateDependencySpec(spec.Args[1])
-		return err
+		return validateAddCommandArgs(spec.Args)
 	case pm.CommandKindRemove, pm.CommandKindUpdate:
 		if len(spec.Args) < 2 {
 			return fmt.Errorf("command missing package name: %w", ErrInvalidPackageName)
@@ -103,6 +101,27 @@ func validateCommandArgs(spec pm.CommandSpec) error {
 	default:
 		return nil
 	}
+}
+
+func validateAddCommandArgs(args []string) error {
+	dependencyIndex := 1
+	if len(args) <= dependencyIndex {
+		return fmt.Errorf("add command missing dependency spec: %w", ErrInvalidDependencySpec)
+	}
+	if args[dependencyIndex] == npmSaveDevFlag {
+		dependencyIndex++
+	}
+	if len(args) <= dependencyIndex {
+		return fmt.Errorf("add command missing dependency spec: %w", ErrInvalidDependencySpec)
+	}
+	if strings.HasPrefix(args[dependencyIndex], "-") {
+		return fmt.Errorf("add command dependency %q: %w", args[dependencyIndex], ErrInvalidDependencySpec)
+	}
+	if len(args) > dependencyIndex+1 {
+		return fmt.Errorf("add command unexpected argument %q: %w", args[dependencyIndex+1], ErrInvalidDependencySpec)
+	}
+	_, err := ValidateDependencySpec(args[dependencyIndex])
+	return err
 }
 
 func validateDirectory(dir string, allowedRoots []string) error {

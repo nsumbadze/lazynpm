@@ -46,6 +46,7 @@ func TestValidatePackageName_rejectsUnsafeNames_whenShellOrPathTextProvided(t *t
 		{name: "shell and", raw: "react && echo pwned"},
 		{name: "backticks", raw: "react`id`"},
 		{name: "environment expansion", raw: "$HOME/pkg"},
+		{name: "dependency range", raw: "react@>=18"},
 		{name: "path traversal", raw: "../pkg"},
 		{name: "empty", raw: ""},
 	}
@@ -70,7 +71,12 @@ func TestValidateDependencySpec_acceptsPackagePlusVersion_whenSpecIsRegistryOnly
 		raw  string
 	}{
 		{name: "unscoped version", raw: "react@18"},
+		{name: "unscoped greater-than-or-equal range", raw: "react@>=18"},
+		{name: "unscoped caret range", raw: "react@^18"},
+		{name: "unscoped tilde range", raw: "react@~18.2.0"},
 		{name: "scoped version", raw: "@scope/pkg@1.2.3"},
+		{name: "scoped greater-than-or-equal range", raw: "@scope/pkg@>=1.2.3"},
+		{name: "dist tag", raw: "react@latest"},
 		{name: "bare package", raw: "left-pad"},
 		{name: "dotted package", raw: "lodash.latest"},
 	}
@@ -99,12 +105,18 @@ func TestValidateDependencySpec_rejectsUnsafeSpecs_whenSpecIsShellPathOrAmbiguou
 	}{
 		{name: "shell semicolon", raw: "react;rm -rf /"},
 		{name: "shell and", raw: "react && echo pwned"},
+		{name: "shell pipe", raw: "react | id"},
 		{name: "backticks", raw: "react`id`"},
 		{name: "environment expansion", raw: "$HOME/pkg"},
+		{name: "stdin redirect", raw: "react<input"},
+		{name: "stdout redirect", raw: "react>output"},
+		{name: "newline", raw: "react\npostinstall"},
 		{name: "path traversal", raw: "../pkg"},
 		{name: "local file", raw: "file:../pkg"},
+		{name: "tarball file", raw: "react-18.0.0.tgz"},
 		{name: "git url", raw: "git+https://example.test/pkg.git"},
 		{name: "empty version", raw: "react@"},
+		{name: "package name with range suffix", raw: "react@@>=18"},
 		{name: "empty", raw: ""},
 	}
 

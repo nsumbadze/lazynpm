@@ -25,7 +25,7 @@ func ValidateDependencySpec(raw string) (pm.DependencySpec, error) {
 }
 
 func validateDependencySpec(raw string) error {
-	if hasUnsafeRegistryText(raw) || strings.Contains(raw, ":") || strings.HasSuffix(raw, ".tgz") {
+	if hasUnsafeDependencyText(raw) || strings.Contains(raw, ":") || strings.HasSuffix(raw, ".tgz") {
 		return ErrInvalidDependencySpec
 	}
 
@@ -39,10 +39,14 @@ func validateDependencySpec(raw string) error {
 	if version == "" && !strings.HasSuffix(raw, "@") {
 		return nil
 	}
-	if version == "" {
+	return validateDependencyVersion(version)
+}
+
+func validateDependencyVersion(version string) error {
+	if version == "" || strings.ContainsAny(version, `/\@`) || hasUnsafeDependencyText(version) {
 		return ErrInvalidDependencySpec
 	}
-	if strings.ContainsAny(version, `/\@`) || hasUnsafeRegistryText(version) {
+	if strings.Contains(version, ">") && (!strings.HasPrefix(version, ">=") || strings.Count(version, ">") != 1) {
 		return ErrInvalidDependencySpec
 	}
 	for _, r := range version {
@@ -132,6 +136,18 @@ func hasUnsafeRegistryText(raw string) bool {
 	return false
 }
 
+func hasUnsafeDependencyText(raw string) bool {
+	if raw == "" || raw != strings.TrimSpace(raw) || containsPathTraversal(raw) {
+		return true
+	}
+	for _, r := range raw {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(";&|$`<", r) {
+			return true
+		}
+	}
+	return false
+}
+
 func containsPathTraversal(raw string) bool {
 	return raw == ".." || strings.HasPrefix(raw, "../") || strings.HasPrefix(raw, `..\`) ||
 		strings.Contains(raw, "/../") || strings.Contains(raw, `\..\`) ||
@@ -143,5 +159,5 @@ func isPackageRune(r rune) bool {
 }
 
 func isVersionRune(r rune) bool {
-	return isPackageRune(r) || r >= 'A' && r <= 'Z' || r == '+' || r == '^' || r == '*' || r == '='
+	return isPackageRune(r) || r >= 'A' && r <= 'Z' || r == '+' || r == '^' || r == '*' || r == '=' || r == '>'
 }

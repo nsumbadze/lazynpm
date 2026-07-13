@@ -240,6 +240,9 @@ func GetDefaultConfig() []byte {
       - blue
     selectedLineBgColor:
       - blue
+    selectedLineFgColor:
+      - white
+      - bold
 update:
   method: prompt # can be: prompt | background | never
   days: 14 # how often a update is checked for

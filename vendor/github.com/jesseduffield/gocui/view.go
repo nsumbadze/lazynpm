@@ -365,7 +365,11 @@ func (v *View) setRune(x, y int, ch rune, fgColor, bgColor Attribute) error {
 		bgColor = v.BgColor
 		ch = v.Mask
 	} else if v.Highlight && ry == rcy {
-		fgColor = fgColor | AttrBold
+		// Use the view's selected colors for the active row. The original
+		// renderer only added bold here, which made list navigation difficult
+		// to see and ignored SelBgColor/SelFgColor entirely.
+		fgColor = v.SelFgColor
+		bgColor = v.SelBgColor
 	}
 
 	termbox.SetCell(v.x0+x+1, v.y0+y+1, ch,

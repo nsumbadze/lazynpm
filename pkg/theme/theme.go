@@ -22,7 +22,9 @@ var (
 	InactiveBorderColor gocui.Attribute
 
 	// SelectedLineBgColor is the background color for the selected line
-	SelectedLineBgColor color.Attribute
+	SelectedLineBgColor gocui.Attribute
+	// SelectedLineFgColor is the foreground color for the selected line
+	SelectedLineFgColor gocui.Attribute
 
 	OptionsFgColor color.Attribute
 
@@ -35,7 +37,12 @@ var (
 func UpdateTheme(userConfig *viper.Viper) {
 	ActiveBorderColor = GetGocuiColor(userConfig.GetStringSlice("gui.theme.activeBorderColor"))
 	InactiveBorderColor = GetGocuiColor(userConfig.GetStringSlice("gui.theme.inactiveBorderColor"))
-	SelectedLineBgColor = GetBgColor(userConfig.GetStringSlice("gui.theme.selectedLineBgColor"))
+	SelectedLineBgColor = GetGocuiBgColor(userConfig.GetStringSlice("gui.theme.selectedLineBgColor"))
+	selectedLineFgColor := userConfig.GetStringSlice("gui.theme.selectedLineFgColor")
+	if len(selectedLineFgColor) == 0 {
+		selectedLineFgColor = []string{"white", "bold"}
+	}
+	SelectedLineFgColor = GetGocuiColor(selectedLineFgColor)
 	OptionsColor = GetGocuiColor(userConfig.GetStringSlice("gui.theme.optionsTextColor"))
 	OptionsFgColor = GetFgColor(userConfig.GetStringSlice("gui.theme.optionsTextColor"))
 
@@ -125,6 +132,29 @@ func GetGocuiColor(keys []string) gocui.Attribute {
 	var attribute gocui.Attribute
 	for _, key := range keys {
 		attribute |= GetGocuiAttribute(key)
+	}
+	return attribute
+}
+
+// GetGocuiBgColor converts configured background colors to gocui attributes.
+func GetGocuiBgColor(keys []string) gocui.Attribute {
+	colorMap := map[string]gocui.Attribute{
+		"default": gocui.ColorDefault,
+		"black":   gocui.ColorBlack,
+		"red":     gocui.ColorRed,
+		"green":   gocui.ColorGreen,
+		"yellow":  gocui.ColorYellow,
+		"blue":    gocui.ColorBlue,
+		"magenta": gocui.ColorMagenta,
+		"cyan":    gocui.ColorCyan,
+		"white":   gocui.ColorWhite,
+		"bold":    gocui.AttrBold,
+	}
+	var attribute gocui.Attribute
+	for _, key := range keys {
+		if value, present := colorMap[key]; present {
+			attribute |= value
+		}
 	}
 	return attribute
 }

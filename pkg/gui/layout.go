@@ -7,6 +7,13 @@ import (
 	"github.com/jesseduffield/lazynpm/pkg/utils"
 )
 
+// applyListHighlight keeps the focused row readable across all list panels.
+// gocui does not automatically use the configured theme value for selected rows.
+func (gui *Gui) applyListHighlight(view *gocui.View) {
+	view.SelBgColor = theme.SelectedLineBgColor
+	view.SelFgColor = theme.SelectedLineFgColor
+}
+
 // getFocusLayout returns a manager function for when view gain and lose focus
 func (gui *Gui) getFocusLayout() func(g *gocui.Gui) error {
 	var previousView *gocui.View
@@ -249,6 +256,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		packagesView.Title = gui.panelTitle("packages", 2, gui.Tr.SLocalize("PackagesTitle"))
 		packagesView.ContainsList = true
 	}
+	gui.applyListHighlight(packagesView)
 
 	depsView, err := g.SetViewBeneath("deps", "packages", vHeights["deps"])
 	if err != nil {
@@ -259,6 +267,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		depsView.FgColor = textColor
 		depsView.ContainsList = true
 	}
+	gui.applyListHighlight(depsView)
 
 	scriptsView, err := g.SetViewBeneath("scripts", "deps", vHeights["scripts"])
 	if err != nil {
@@ -269,6 +278,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		scriptsView.FgColor = textColor
 		scriptsView.ContainsList = true
 	}
+	gui.applyListHighlight(scriptsView)
 
 	tarballsView, err := g.SetViewBeneath("tarballs", "scripts", vHeights["tarballs"])
 	if err != nil {
@@ -279,6 +289,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		tarballsView.FgColor = textColor
 		tarballsView.ContainsList = true
 	}
+	gui.applyListHighlight(tarballsView)
 	tarballsView.Visible = gui.showTarballsView()
 
 	if v, err := g.SetView("options", appStatusOptionsBoundary-1, height-2, optionsVersionBoundary-1, height, 0); err != nil {

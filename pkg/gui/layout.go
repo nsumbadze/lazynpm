@@ -7,6 +7,13 @@ import (
 	"github.com/jesseduffield/lazynpm/pkg/utils"
 )
 
+// applyListHighlight keeps the focused row readable across all list panels.
+// gocui does not automatically use the configured theme value for selected rows.
+func (gui *Gui) applyListHighlight(view *gocui.View) {
+	view.SelBgColor = theme.SelectedLineBgColor
+	view.SelFgColor = theme.SelectedLineFgColor
+}
+
 // getFocusLayout returns a manager function for when view gain and lose focus
 func (gui *Gui) getFocusLayout() func(g *gocui.Gui) error {
 	var previousView *gocui.View
@@ -236,7 +243,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		v.Title = gui.Tr.SLocalize("StatusTitle")
+		v.Title = gui.panelTitle("status", 1, gui.Tr.SLocalize("StatusTitle"))
 		v.FgColor = textColor
 	}
 
@@ -246,39 +253,43 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 			return err
 		}
 		packagesView.Highlight = true
-		packagesView.Title = gui.Tr.SLocalize("PackagesTitle")
+		packagesView.Title = gui.panelTitle("packages", 2, gui.Tr.SLocalize("PackagesTitle"))
 		packagesView.ContainsList = true
 	}
+	gui.applyListHighlight(packagesView)
 
 	depsView, err := g.SetViewBeneath("deps", "packages", vHeights["deps"])
 	if err != nil {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		depsView.Title = gui.Tr.SLocalize("DepsTitle")
+		depsView.Title = gui.panelTitle("deps", 3, gui.Tr.SLocalize("DepsTitle"))
 		depsView.FgColor = textColor
 		depsView.ContainsList = true
 	}
+	gui.applyListHighlight(depsView)
 
 	scriptsView, err := g.SetViewBeneath("scripts", "deps", vHeights["scripts"])
 	if err != nil {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		scriptsView.Title = gui.Tr.SLocalize("ScriptsTitle")
+		scriptsView.Title = gui.panelTitle("scripts", 4, gui.Tr.SLocalize("ScriptsTitle"))
 		scriptsView.FgColor = textColor
 		scriptsView.ContainsList = true
 	}
+	gui.applyListHighlight(scriptsView)
 
 	tarballsView, err := g.SetViewBeneath("tarballs", "scripts", vHeights["tarballs"])
 	if err != nil {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		tarballsView.Title = gui.Tr.SLocalize("TarballsTitle")
+		tarballsView.Title = gui.panelTitle("tarballs", 5, gui.Tr.SLocalize("TarballsTitle"))
 		tarballsView.FgColor = textColor
 		tarballsView.ContainsList = true
 	}
+	gui.applyListHighlight(tarballsView)
 	tarballsView.Visible = gui.showTarballsView()
 
 	if v, err := g.SetView("options", appStatusOptionsBoundary-1, height-2, optionsVersionBoundary-1, height, 0); err != nil {

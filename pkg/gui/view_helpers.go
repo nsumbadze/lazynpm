@@ -206,8 +206,21 @@ func (gui *Gui) optionsMapToString(optionsMap map[string]string) string {
 	return strings.Join(optionsArray, "  •  ")
 }
 
-func formatPanelTitle(number int, title string) string {
-	return fmt.Sprintf("%d %s", number, title)
+func (gui *Gui) panelTitle(viewName string, number int, title string) string {
+	currentView := gui.g.CurrentView()
+	focused := currentView != nil && currentView.Name() == viewName
+	if currentView == nil {
+		focused = viewName == "packages"
+	}
+	return formatPanelTitle(number, title, focused)
+}
+
+func formatPanelTitle(number int, title string, focused bool) string {
+	marker := " "
+	if focused {
+		marker = ">"
+	}
+	return fmt.Sprintf("%s %d %s", marker, number, title)
 }
 
 func (gui *Gui) renderOptionsMap(optionsMap map[string]string) error {

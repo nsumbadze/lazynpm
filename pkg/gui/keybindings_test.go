@@ -21,11 +21,23 @@ func TestOptionsMapToString(t *testing.T) {
 }
 
 func TestFormatPanelTitle(t *testing.T) {
-	actual := formatPanelTitle(2, "Packages")
-	expected := "2 Packages"
+	testCases := []struct {
+		name     string
+		focused  bool
+		expected string
+	}{
+		{name: "focused", focused: true, expected: "> 2 Packages"},
+		{name: "unfocused", focused: false, expected: "  2 Packages"},
+	}
 
-	if actual != expected {
-		t.Fatalf("formatPanelTitle() = %q, want %q", actual, expected)
+	for _, testCase := range testCases {
+		testCase := testCase
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := formatPanelTitle(2, "Packages", testCase.focused)
+			if actual != testCase.expected {
+				t.Fatalf("formatPanelTitle() = %q, want %q", actual, testCase.expected)
+			}
+		})
 	}
 }
 

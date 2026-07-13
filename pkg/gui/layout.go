@@ -236,7 +236,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		v.Title = formatPanelTitle(1, gui.Tr.SLocalize("StatusTitle"))
+		v.Title = gui.panelTitle("status", 1, gui.Tr.SLocalize("StatusTitle"))
 		v.FgColor = textColor
 	}
 
@@ -246,7 +246,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 			return err
 		}
 		packagesView.Highlight = true
-		packagesView.Title = formatPanelTitle(2, gui.Tr.SLocalize("PackagesTitle"))
+		packagesView.Title = gui.panelTitle("packages", 2, gui.Tr.SLocalize("PackagesTitle"))
 		packagesView.ContainsList = true
 	}
 
@@ -255,7 +255,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		depsView.Title = formatPanelTitle(3, gui.Tr.SLocalize("DepsTitle"))
+		depsView.Title = gui.panelTitle("deps", 3, gui.Tr.SLocalize("DepsTitle"))
 		depsView.FgColor = textColor
 		depsView.ContainsList = true
 	}
@@ -265,7 +265,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		scriptsView.Title = formatPanelTitle(4, gui.Tr.SLocalize("ScriptsTitle"))
+		scriptsView.Title = gui.panelTitle("scripts", 4, gui.Tr.SLocalize("ScriptsTitle"))
 		scriptsView.FgColor = textColor
 		scriptsView.ContainsList = true
 	}
@@ -275,7 +275,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		if err.Error() != "unknown view" {
 			return err
 		}
-		tarballsView.Title = formatPanelTitle(5, gui.Tr.SLocalize("TarballsTitle"))
+		tarballsView.Title = gui.panelTitle("tarballs", 5, gui.Tr.SLocalize("TarballsTitle"))
 		tarballsView.FgColor = textColor
 		tarballsView.ContainsList = true
 	}

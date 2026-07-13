@@ -22,7 +22,7 @@ func TestDiscoverPaths_usesXDGDefaults_whenOnlyHomeProvided(t *testing.T) {
 	assert.Equal(t, filepath.Join(home, ".config", "lazynpm", "config.yaml"), got.WriteConfigFile.String())
 	assert.Equal(t, filepath.Join(home, ".local", "state", "lazynpm"), got.StateDir.String())
 	assert.Equal(t, filepath.Join(home, ".cache", "lazynpm"), got.CacheDir.String())
-	readPath, err := got.SelectConfigReadPath()
+	readPath, err := got.SelectConfigReadPath(ConfigReadOptions{})
 	assert.NoError(t, err)
 	assert.Equal(t, ConfigSourceNone, readPath.Source)
 	assert.Equal(t, filepath.Join(home, ".config", "jesseduffield", "lazynpm", "config.yml"), got.LegacyMigrationConfigFile.String())
@@ -76,7 +76,7 @@ func TestPathSet_SelectConfigReadPath_prefersXDG_whenBothConfigsExist(t *testing
 	writeFile(t, paths.LegacyMigrationConfigFile.String())
 
 	// When: the read path is selected.
-	got, err := paths.SelectConfigReadPath()
+	got, err := paths.SelectConfigReadPath(ConfigReadOptions{})
 
 	// Then: the new XDG config wins over the legacy migration input.
 	assert.NoError(t, err)
@@ -90,9 +90,23 @@ func TestPathSet_SelectConfigReadPath_usesLegacy_whenOnlyLegacyExists(t *testing
 	writeFile(t, paths.LegacyMigrationConfigFile.String())
 
 	// When: the read path is selected.
-	got, err := paths.SelectConfigReadPath()
+	got, err := paths.SelectConfigReadPath(ConfigReadOptions{})
 
 	// Then: the legacy file is available only as a migration source.
+	assert.NoError(t, err)
+	assert.Equal(t, ConfigSourceLegacyMigration, got.Source)
+	assert.Equal(t, paths.LegacyMigrationConfigFile.String(), got.Path.String())
+}
+
+func TestPathSet_SelectConfigReadPath_characterizesExistingUserSourceFallback(t *testing.T) {
+	// Given: an isolated user environment with only the legacy migration file.
+	paths := mustDiscoverTempPaths(t)
+	writeFile(t, paths.LegacyMigrationConfigFile.String())
+
+	// When: the existing user-source selector runs.
+	got, err := paths.SelectConfigReadPath(ConfigReadOptions{})
+
+	// Then: legacy configuration remains the selected read-only fallback.
 	assert.NoError(t, err)
 	assert.Equal(t, ConfigSourceLegacyMigration, got.Source)
 	assert.Equal(t, paths.LegacyMigrationConfigFile.String(), got.Path.String())
@@ -103,7 +117,7 @@ func TestPathSet_SelectConfigReadPath_returnsNone_whenNoConfigExists(t *testing.
 	paths := mustDiscoverTempPaths(t)
 
 	// When: the read path is selected.
-	got, err := paths.SelectConfigReadPath()
+	got, err := paths.SelectConfigReadPath(ConfigReadOptions{})
 
 	// Then: discovery succeeds without requiring any user config file.
 	assert.NoError(t, err)
@@ -117,7 +131,7 @@ func TestPathSet_SelectConfigReadPath_returnsError_whenXDGConfigPathIsDirectory(
 	assert.NoError(t, os.MkdirAll(paths.WriteConfigFile.String(), 0700))
 
 	// When: the read path is selected.
-	_, err := paths.SelectConfigReadPath()
+	_, err := paths.SelectConfigReadPath(ConfigReadOptions{})
 
 	// Then: malformed filesystem input is not treated as a usable config source.
 	assert.True(t, errors.Is(err, ErrConfigPathNotRegularFile))

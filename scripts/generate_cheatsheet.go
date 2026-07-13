@@ -27,7 +27,10 @@ type bindingSection struct {
 
 func main() {
 	langs := []string{"pl", "nl", "en"}
-	mConfig, _ := config.NewAppConfig("", "", "", "", "", true)
+	mConfig, _ := config.NewAppConfig(config.AppConfigOptions{
+		DebuggingFlag: true,
+		ConfigLoad:    config.DefaultConfigLoadOptions(""),
+	})
 
 	for _, lang := range langs {
 		os.Setenv("LC_ALL", lang)

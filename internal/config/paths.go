@@ -33,9 +33,12 @@ func (p DirPath) String() string {
 type ConfigSource string
 
 const (
-	ConfigSourceNone            ConfigSource = "none"
+	ConfigSourceCLIOverride     ConfigSource = "cli-override"
+	ConfigSourceProject         ConfigSource = "project"
 	ConfigSourceXDG             ConfigSource = "xdg"
 	ConfigSourceLegacyMigration ConfigSource = "legacy-migration"
+	ConfigSourceDefaults        ConfigSource = "defaults"
+	ConfigSourceNone            ConfigSource = ConfigSourceDefaults
 )
 
 type PathOptions struct {
@@ -52,6 +55,11 @@ type PathSet struct {
 type ConfigReadPath struct {
 	Source ConfigSource
 	Path   FilePath
+}
+
+type ConfigReadOptions struct {
+	CLIOverridePath   string
+	ProjectConfigPath string
 }
 
 func DiscoverPaths(options PathOptions) (PathSet, error) {
@@ -72,7 +80,28 @@ func DiscoverPaths(options PathOptions) (PathSet, error) {
 	}, nil
 }
 
-func (p PathSet) SelectConfigReadPath() (ConfigReadPath, error) {
+func (p PathSet) SelectConfigReadPath(options ConfigReadOptions) (ConfigReadPath, error) {
+	candidates := []ConfigReadPath{
+		{Source: ConfigSourceCLIOverride, Path: newFilePath(options.CLIOverridePath)},
+		{Source: ConfigSourceProject, Path: newFilePath(options.ProjectConfigPath)},
+	}
+	for _, candidate := range candidates {
+		if candidate.Path.String() == "" {
+			continue
+		}
+		exists, err := fileExists(candidate.Path)
+		if err != nil {
+			return ConfigReadPath{}, err
+		}
+		if exists {
+			return candidate, nil
+		}
+	}
+
+	return p.selectUserConfigReadPath()
+}
+
+func (p PathSet) selectUserConfigReadPath() (ConfigReadPath, error) {
 	if exists, err := fileExists(p.WriteConfigFile); err != nil {
 		return ConfigReadPath{}, err
 	} else if exists {
@@ -85,7 +114,7 @@ func (p PathSet) SelectConfigReadPath() (ConfigReadPath, error) {
 		return ConfigReadPath{Source: ConfigSourceLegacyMigration, Path: p.LegacyMigrationConfigFile}, nil
 	}
 
-	return ConfigReadPath{Source: ConfigSourceNone}, nil
+	return ConfigReadPath{Source: ConfigSourceDefaults}, nil
 }
 
 func (p PathSet) EnsureDirectories() error {

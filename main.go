@@ -34,6 +34,9 @@ func main() {
 	configFlag := false
 	flaggy.Bool(&configFlag, "c", "config", "Print the current default config")
 
+	configFilePath := ""
+	flaggy.String(&configFilePath, "", "config-file", "Path to a configuration file override")
+
 	flaggy.Parse()
 
 	if versionFlag {
@@ -52,7 +55,15 @@ func main() {
 		}
 	}
 
-	appConfig, err := config.NewAppConfig("lazynpm", version, commit, date, buildSource, debuggingFlag)
+	appConfig, err := config.NewAppConfig(config.AppConfigOptions{
+		Name:          "lazynpm",
+		Version:       version,
+		Commit:        commit,
+		BuildDate:     date,
+		BuildSource:   buildSource,
+		DebuggingFlag: debuggingFlag,
+		ConfigLoad:    config.DefaultConfigLoadOptions(configFilePath),
+	})
 	if err != nil {
 		log.Fatal(err.Error())
 	}

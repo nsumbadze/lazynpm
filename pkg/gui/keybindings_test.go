@@ -6,6 +6,29 @@ import (
 	"github.com/jesseduffield/gocui"
 )
 
+func TestOptionsMapToString(t *testing.T) {
+	gui := &Gui{}
+
+	actual := gui.optionsMapToString(map[string]string{
+		"j/k": "navigate",
+		"?":   "menu",
+	})
+	expected := "[?] menu  •  [j/k] navigate"
+
+	if actual != expected {
+		t.Fatalf("optionsMapToString() = %q, want %q", actual, expected)
+	}
+}
+
+func TestFormatPanelTitle(t *testing.T) {
+	actual := formatPanelTitle(2, "Packages")
+	expected := "2 Packages"
+
+	if actual != expected {
+		t.Fatalf("formatPanelTitle() = %q, want %q", actual, expected)
+	}
+}
+
 func TestGetKeyDisplay(t *testing.T) {
 	testCases := []struct {
 		name     string

@@ -10,46 +10,130 @@ import (
 	"github.com/jesseduffield/semver/v3"
 )
 
-func GetDependencyListDisplayStrings(dependencies []*commands.Dependency, commandMap commands.CommandViewMap, wide bool) [][]string {
-	lines := make([][]string, len(dependencies))
+type dependencyDisplayRow struct {
+	status            string
+	name              string
+	constraint        string
+	localVersion      string
+	localVersionColor color.Attribute
+}
 
-	for i := range dependencies {
-		dep := dependencies[i]
-		lines[i] = getDepDisplayStrings(dep, commandMap[dep.ID()], wide)
+func GetDependencyListDisplayStrings(dependencies []*commands.Dependency, commandMap commands.CommandViewMap, availableWidth int) [][]string {
+	rows := make([]dependencyDisplayRow, len(dependencies))
+	for i, dependency := range dependencies {
+		rows[i] = dependencyDisplayValues(dependency, commandMap[dependency.ID()])
+	}
+
+	nameWidth, constraintWidth, localVersionWidth := dependencyColumnWidths(rows, availableWidth)
+	lines := make([][]string, len(rows))
+	for i, row := range rows {
+		lines[i] = []string{
+			row.status,
+			utils.ColoredString(utils.TruncateWithEllipsis(row.name, nameWidth), KindColor(dependencies[i].Kind)),
+			utils.ColoredString(utils.TruncateWithEllipsis(row.constraint, constraintWidth), color.FgMagenta),
+			utils.ColoredString(utils.TruncateWithEllipsis(row.localVersion, localVersionWidth), row.localVersionColor),
+		}
 	}
 
 	return lines
 }
 
-func getDepDisplayStrings(d *commands.Dependency, commandView *commands.CommandView, wide bool) []string {
-	localVersionCol := ""
-	if d.Linked() {
-		localVersionCol = utils.ColoredString("linked: "+d.LinkPath, color.FgCyan)
-	} else if d.PackageConfig != nil {
-		status, ok := semverStatus(d.PackageConfig.Version, d.Constraint)
+func dependencyDisplayValues(dependency *commands.Dependency, commandView *commands.CommandView) dependencyDisplayRow {
+	localVersion := ""
+	localVersionColor := color.FgGreen
+	if dependency.Linked() {
+		localVersion = "linked: " + dependency.LinkPath
+		localVersionColor = color.FgCyan
+	} else if dependency.PackageConfig != nil {
+		status, ok := semverStatus(dependency.PackageConfig.Version, dependency.Constraint)
 		if ok {
-			localVersionCol = utils.ColoredString(d.PackageConfig.Version, color.FgGreen)
+			localVersion = dependency.PackageConfig.Version
 		} else {
-			localVersionCol = utils.ColoredString(fmt.Sprintf("%s%s", d.PackageConfig.Version, statusMap()[status]), color.FgYellow)
+			localVersion = fmt.Sprintf("%s%s", dependency.PackageConfig.Version, statusMap()[status])
+			localVersionColor = color.FgYellow
 		}
 	} else {
-		localVersionCol = utils.ColoredString("missing", color.FgRed)
+		localVersion = "missing"
+		localVersionColor = color.FgRed
 	}
 
-	return []string{
-		commandView.Status(),
-		utils.ColoredString(truncateWithEllipsis(d.Name, 30, wide), KindColor(d.Kind)),
-		utils.ColoredString(truncateWithEllipsis(d.Constraint, 20, wide), color.FgMagenta),
-		localVersionCol,
+	return dependencyDisplayRow{
+		status:            commandView.Status(),
+		name:              dependency.Name,
+		constraint:        dependency.Constraint,
+		localVersion:      localVersion,
+		localVersionColor: localVersionColor,
 	}
 }
 
-func truncateWithEllipsis(str string, limit int, wide bool) string {
-	if wide {
-		return str
+func dependencyColumnWidths(rows []dependencyDisplayRow, availableWidth int) (int, int, int) {
+	if availableWidth < 1 {
+		availableWidth = 70
 	}
 
-	return utils.TruncateWithEllipsis(str, limit)
+	statusWidth := 0
+	nameWidth := 1
+	constraintWidth := 1
+	localVersionWidth := 1
+	for _, row := range rows {
+		statusWidth = maxDisplayWidth(statusWidth, utils.Decolorise(row.status))
+		nameWidth = maxDisplayWidth(nameWidth, row.name)
+		constraintWidth = maxDisplayWidth(constraintWidth, row.constraint)
+		localVersionWidth = maxDisplayWidth(localVersionWidth, row.localVersion)
+	}
+
+	// Linked paths can be arbitrarily long. Keep their column useful without
+	// allowing it to crowd the package name and constraint out of the row.
+	localVersionCap := availableWidth / 3
+	if localVersionCap < 8 {
+		localVersionCap = 8
+	}
+	if localVersionWidth > localVersionCap {
+		localVersionWidth = localVersionCap
+	}
+
+	separatorWidth := 2
+	if statusWidth > 0 {
+		separatorWidth++
+	}
+	totalWidth := func() int {
+		return statusWidth + nameWidth + constraintWidth + localVersionWidth + separatorWidth
+	}
+
+	minimums := []int{8, 6, minDisplayWidth(localVersionWidth, 7)}
+	widths := []*int{&nameWidth, &constraintWidth, &localVersionWidth}
+	for totalWidth() > availableWidth {
+		widestIndex := -1
+		widestFlexibleWidth := 0
+		for i, width := range widths {
+			flexibleWidth := *width - minimums[i]
+			if flexibleWidth > widestFlexibleWidth {
+				widestFlexibleWidth = flexibleWidth
+				widestIndex = i
+			}
+		}
+		if widestIndex == -1 {
+			break
+		}
+		selectedWidth := widths[widestIndex]
+		*selectedWidth = *selectedWidth - 1
+	}
+
+	return nameWidth, constraintWidth, localVersionWidth
+}
+
+func maxDisplayWidth(current int, value string) int {
+	if len(value) > current {
+		return len(value)
+	}
+	return current
+}
+
+func minDisplayWidth(left, right int) int {
+	if left < right {
+		return left
+	}
+	return right
 }
 
 func statusMap() map[int]string {

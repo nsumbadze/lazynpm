@@ -189,6 +189,8 @@ func (gui *Gui) handleEditDepConstraint(dep *commands.Dependency) error {
 }
 
 func (gui *Gui) refreshDepsView() {
-	displayStrings := presentation.GetDependencyListDisplayStrings(gui.State.Deps, gui.State.CommandViewMap, gui.getLeftSideWidth() > 70)
-	gui.renderDisplayStrings(gui.getDepsView(), displayStrings)
+	depsView := gui.getDepsView()
+	width, _ := depsView.Size()
+	displayStrings := presentation.GetDependencyListDisplayStrings(gui.State.Deps, gui.State.CommandViewMap, width)
+	gui.renderDisplayStrings(depsView, displayStrings)
 }

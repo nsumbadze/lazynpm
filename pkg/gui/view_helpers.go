@@ -284,6 +284,9 @@ func (gui *Gui) currentViewName() string {
 
 func (gui *Gui) resizeCurrentPopupPanel(g *gocui.Gui) error {
 	v := g.CurrentView()
+	if v != nil && v.Name() == packageSearchInputViewName {
+		return gui.layoutPackageSearchPanel(g)
+	}
 	if gui.isPopupPanel(v.Name()) {
 		return gui.resizePopupPanel(g, v)
 	}
@@ -360,7 +363,8 @@ func (gui *Gui) renderGlobalOptions() error {
 }
 
 func (gui *Gui) isPopupPanel(viewName string) bool {
-	return viewName == "commitMessage" || viewName == "credentials" || viewName == "confirmation" || viewName == "menu"
+	return viewName == "commitMessage" || viewName == "credentials" || viewName == "confirmation" || viewName == "menu" ||
+		viewName == packageSearchResultsViewName || viewName == packageSearchInputViewName || viewName == packageSearchDetailsViewName
 }
 
 func (gui *Gui) popupPanelFocused() bool {

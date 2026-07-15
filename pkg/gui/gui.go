@@ -140,6 +140,7 @@ type guiState struct {
 	OldInformation    string
 	CurrentPackageIdx int
 	CommandViewMap    commands.CommandViewMap
+	PackageSearch     *packageSearchState
 }
 
 func (gui *Gui) resetState() {
@@ -155,6 +156,7 @@ func (gui *Gui) resetState() {
 		},
 		Ptmx:           nil,
 		CommandViewMap: commands.CommandViewMap{},
+		PackageSearch:  &packageSearchState{},
 	}
 }
 

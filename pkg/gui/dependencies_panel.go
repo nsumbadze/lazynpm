@@ -160,9 +160,22 @@ func (gui *Gui) handleChangeDepType(dep *commands.Dependency) error {
 	return gui.createMenu("Change dependency type", menuItems, createMenuOptions{showCancel: true})
 }
 
-// this is admittedly a little weird. We're going to store the command against
-// the dep where you initiated the command, but it has nothing to do with that dep.
-func (gui *Gui) handleAddDependency(dep *commands.Dependency) error {
+// Store the install command against the selected dependency when possible so
+// its output appears in the context where the search was opened. Empty projects
+// fall back to the current package context.
+func (gui *Gui) handleAddDependency() error {
+	contextID := gui.selectedDepID()
+	if contextID == "" {
+		contextID = gui.currentPackage().ID()
+	}
+	return gui.handleAddDependencyFor(contextID)
+}
+
+func (gui *Gui) handleAddDependencyFor(contextID string) error {
+	return gui.createMenu("Install dependency to:", gui.dependencyInstallMenuItems(contextID), createMenuOptions{showCancel: true})
+}
+
+func (gui *Gui) dependencyInstallMenuItems(contextID string) []*menuItem {
 	kindKeyMap := commands.KindKeyMap()
 	kindFlags := commands.KindFlags()
 	menuItems := make([]*menuItem, 0, len(kindFlags))
@@ -172,12 +185,12 @@ func (gui *Gui) handleAddDependency(dep *commands.Dependency) error {
 		menuItems = append(menuItems, &menuItem{
 			displayStrings: []string{kindKeyMap[kindFlag.Kind], utils.ColoredString(cmdStr, color.FgYellow)},
 			onPress: func() error {
-				return gui.createPackageSearchPanel(cmdStr, dep.ID())
+				return gui.createPackageSearchPanel(cmdStr, contextID)
 			},
 		})
 	}
 
-	return gui.createMenu("Install dependency to:", menuItems, createMenuOptions{showCancel: true})
+	return menuItems
 }
 
 func (gui *Gui) handleEditDepConstraint(dep *commands.Dependency) error {

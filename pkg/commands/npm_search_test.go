@@ -14,7 +14,7 @@ func TestSearchPackagesUsesStructuredNpmArguments(t *testing.T) {
 	osCommand.SetCommand(func(name string, commandArgs ...string) *exec.Cmd {
 		executable = name
 		args = append([]string(nil), commandArgs...)
-		return exec.Command("printf", "%s", `[{"name":"react","version":"19.1.0"}]`)
+		return exec.Command("sh", "-c", `printf '%s' 'npm warn deprecated config' >&2; printf '%s' '[{"name":"react","version":"19.1.0"}]'`)
 	})
 	manager := NewDummyNpmManagerWithOSCommand(osCommand)
 
@@ -25,6 +25,18 @@ func TestSearchPackagesUsesStructuredNpmArguments(t *testing.T) {
 	}
 	assert.Equal(t, "npm", executable)
 	assert.Equal(t, []string{"search", "--json", "--searchlimit=7", "react"}, args)
+}
+
+func TestSearchPackagesReturnsNpmStderrWhenCommandFails(t *testing.T) {
+	osCommand := NewDummyOSCommand()
+	osCommand.SetCommand(func(_ string, _ ...string) *exec.Cmd {
+		return exec.Command("sh", "-c", `printf '%s' 'npm error registry unavailable' >&2; exit 1`)
+	})
+	manager := NewDummyNpmManagerWithOSCommand(osCommand)
+
+	_, err := manager.SearchPackages("react", 7)
+
+	assert.EqualError(t, err, "npm error registry unavailable")
 }
 
 func TestParseNpmPackageSearchResults(t *testing.T) {

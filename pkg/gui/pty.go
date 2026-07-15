@@ -1,3 +1,4 @@
+//go:build !windows
 // +build !windows
 
 package gui
@@ -5,6 +6,8 @@ package gui
 import (
 	"fmt"
 	"io"
+	"os"
+	"os/exec"
 
 	"github.com/creack/pty"
 	"github.com/fatih/color"
@@ -16,6 +19,22 @@ import (
 
 type newMainCommandOptions struct {
 	onSuccess func()
+}
+
+func ptySize(view *gocui.View) *pty.Winsize {
+	width, height := view.Size()
+	if width < 1 {
+		width = 1
+	}
+	if height < 1 {
+		height = 1
+	}
+
+	return &pty.Winsize{Cols: uint16(width), Rows: uint16(height)}
+}
+
+func startPtyCommand(cmd *exec.Cmd, size *pty.Winsize) (*os.File, error) {
+	return pty.StartWithSize(cmd, size)
 }
 
 func (gui *Gui) newMainCommand(cmdStr string, contextKey string, opts newMainCommandOptions) error {
@@ -173,10 +192,16 @@ func (gui *Gui) newPtyTask(viewName string, commandView *commands.CommandView, c
 		}
 
 		view.Clear()
+		fmt.Fprint(view, utils.ColoredString(fmt.Sprintf("+ %s\n\n", cmdStr), color.FgYellow))
 
-		ptmx, err := pty.Start(commandView.Cmd)
+		// Set the terminal size before the process starts. Terminal-aware commands
+		// can read their dimensions during startup and may not recover from the
+		// zero-sized terminal created by pty.Start.
+		ptmx, err := startPtyCommand(commandView.Cmd, ptySize(view))
 		if err != nil {
-			// swallowing for now (actually continue to swallow this)
+			commandView.StartErr = err
+			fmt.Fprint(view, utils.ColoredString(fmt.Sprintf("command failed to start: %s", err), color.FgRed))
+			_ = gui.refreshPackages()
 			return
 		}
 
@@ -186,13 +211,6 @@ func (gui *Gui) newPtyTask(viewName string, commandView *commands.CommandView, c
 		view.Pty = true
 
 		gui.State.Ptmx = ptmx
-
-		if err := gui.onResize(); err != nil {
-			// swallowing for now
-			return
-		}
-
-		fmt.Fprint(view, utils.ColoredString(fmt.Sprintf("+ %s\n\n", cmdStr), color.FgYellow))
 
 		_, _ = io.Copy(view, ptmx)
 

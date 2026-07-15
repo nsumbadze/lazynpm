@@ -12,6 +12,20 @@ TODO.*
 # Notes
 *.notes
 
+# Local development state
+.omo/
+.opencode/
+.codex/
+.claude/
+.cursor/
+.continue/
+.prompts/
+.reviews/
+.evidence/
+.notepads/
+.transcripts/
+.sessions/
+
 # Tests
 test/repos/repo
 coverage.txt

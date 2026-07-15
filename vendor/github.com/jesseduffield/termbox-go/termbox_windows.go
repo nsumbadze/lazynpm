@@ -673,6 +673,7 @@ func key_event_record_to_event(r *key_event_record) (Event, bool) {
 	}
 
 	ctrlpressed := r.control_key_state&(left_ctrl_pressed|right_ctrl_pressed) != 0
+	shiftpressed := r.control_key_state&shift_pressed != 0
 
 	if r.virtual_key_code >= vk_f1 && r.virtual_key_code <= vk_f12 {
 		switch r.virtual_key_code {
@@ -736,7 +737,11 @@ func key_event_record_to_event(r *key_event_record) (Event, bool) {
 				e.Key = KeyBackspace
 			}
 		case vk_tab:
-			e.Key = KeyTab
+			if shiftpressed {
+				e.Key = KeyBacktab
+			} else {
+				e.Key = KeyTab
+			}
 		case vk_enter:
 			e.Key = KeyEnter
 		case vk_esc:

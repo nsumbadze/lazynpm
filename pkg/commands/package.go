@@ -5,78 +5,13 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/jesseduffield/lazynpm/internal/domain/packagejson"
 )
 
-type PackageConfig struct {
-	// this is the sha256 of the pakage.json file
-	Sha                  []byte
-	Name                 string
-	Version              string
-	License              string
-	Description          string
-	Homepage             string
-	Main                 string
-	Deprecated           bool
-	Private              bool
-	Files                []string
-	Keywords             []string
-	Os                   []string
-	Cpu                  []string
-	BundledDependencies  []string
-	Scripts              map[string]string
-	Directories          map[string]string
-	Dependencies         map[string]string
-	DevDependencies      map[string]string
-	PeerDependencies     map[string]string
-	OptionalDependencies map[string]string
-	SortedDependencies   []*Dependency
-	Engines              struct {
-		Node string
-		Npm  string
-	}
-	Repository   Repository
-	Author       Author
-	Contributors []Author
-	Bugs         struct {
-		Url string `json:"url"`
-	}
-}
-
-type Author struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
-	Url   string `json:"url"`
-	// if a string rather than an object was given we'll store it in SingleLine
-	SingleLine string
-}
-
-func (a Author) ToString() string {
-	if a.SingleLine != "" {
-		return a.SingleLine
-	}
-	output := a.Name
-	if a.Email != "" {
-		output = fmt.Sprintf("%s <%s>", output, a.Email)
-	}
-	if a.Url != "" {
-		output = fmt.Sprintf("%s (%s)", output, a.Url)
-	}
-	return output
-}
-
-type Repository struct {
-	Type string `json:"type"`
-	Url  string `json:"url"`
-	// if a string rather than an object was given we'll store it in SingleLine
-	SingleLine string
-}
-
-func (r Repository) ToString() string {
-	if r.SingleLine != "" {
-		return r.SingleLine
-	}
-	return r.Url
-}
+type PackageConfig = packagejson.PackageConfig
+type Author = packagejson.Author
+type Repository = packagejson.Repository
 
 type Package struct {
 	Config PackageConfig

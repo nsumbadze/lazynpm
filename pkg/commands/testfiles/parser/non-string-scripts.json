@@ -1,0 +1,12 @@
+{
+  "name": "mixed-scripts",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "go build ./...",
+    "lint": 123,
+    "test": false,
+    "postinstall": {
+      "cmd": "echo no"
+    }
+  }
+}

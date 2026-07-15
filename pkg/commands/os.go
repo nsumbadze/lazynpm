@@ -102,6 +102,18 @@ func (c *OSCommand) RunExecutableWithOutput(cmd *exec.Cmd) (string, error) {
 	return sanitisedCommandOutput(cmd.CombinedOutput())
 }
 
+// RunExecutableWithStdout returns only stdout when a command succeeds, so
+// structured output is not polluted by warnings written to stderr. If the
+// command fails, stderr is included to preserve the useful error message.
+func (c *OSCommand) RunExecutableWithStdout(cmd *exec.Cmd) (string, error) {
+	c.beforeExecuteCmd(cmd)
+	output, err := cmd.Output()
+	if exitError, ok := err.(*exec.ExitError); ok && len(exitError.Stderr) > 0 {
+		output = append(output, exitError.Stderr...)
+	}
+	return sanitisedCommandOutput(output, err)
+}
+
 // RunExecutable runs an executable file and returns an error if there was one
 func (c *OSCommand) RunExecutable(cmd *exec.Cmd) error {
 	_, err := c.RunExecutableWithOutput(cmd)

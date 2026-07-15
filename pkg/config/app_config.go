@@ -1,14 +1,11 @@
 package config
 
 import (
-	"bytes"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 
-	"github.com/shibukawa/configdir"
+	pathconfig "github.com/jesseduffield/lazynpm/internal/config"
 	"github.com/spf13/viper"
-	yaml "gopkg.in/yaml.v2"
 )
 
 // AppConfig contains the base configuration fields required for lazynpm.
@@ -22,6 +19,17 @@ type AppConfig struct {
 	UserConfig    *viper.Viper
 	UserConfigDir string
 	AppState      *AppState
+	paths         pathconfig.PathSet
+}
+
+type AppConfigOptions struct {
+	Name          string
+	Version       string
+	Commit        string
+	BuildDate     string
+	BuildSource   string
+	DebuggingFlag bool
+	ConfigLoad    ConfigLoadOptions
 }
 
 // AppConfigurer interface allows individual app config structs to inherit Fields
@@ -41,27 +49,33 @@ type AppConfigurer interface {
 	LoadAppState() error
 }
 
-// NewAppConfig makes a new app config
-func NewAppConfig(name, version, commit, date string, buildSource string, debuggingFlag bool) (*AppConfig, error) {
-	userConfig, userConfigPath, err := LoadConfig("config", true)
+// NewAppConfig makes a new app config.
+func NewAppConfig(options AppConfigOptions) (*AppConfig, error) {
+	loadedConfig, err := LoadConfig(options.ConfigLoad)
 	if err != nil {
 		return nil, err
 	}
 
+	name := options.Name
+	if name == "" {
+		name = "lazynpm"
+	}
+	debuggingFlag := options.DebuggingFlag
 	if os.Getenv("DEBUG") == "TRUE" {
 		debuggingFlag = true
 	}
 
 	appConfig := &AppConfig{
-		Name:          "lazynpm",
-		Version:       version,
-		Commit:        commit,
-		BuildDate:     date,
+		Name:          name,
+		Version:       options.Version,
+		Commit:        options.Commit,
+		BuildDate:     options.BuildDate,
 		Debug:         debuggingFlag,
-		BuildSource:   buildSource,
-		UserConfig:    userConfig,
-		UserConfigDir: filepath.Dir(userConfigPath),
+		BuildSource:   options.BuildSource,
+		UserConfig:    loadedConfig.Viper,
+		UserConfigDir: filepath.Dir(loadedConfig.Paths.WriteConfigFile.String()),
 		AppState:      &AppState{},
+		paths:         loadedConfig.Paths,
 	}
 
 	if err := appConfig.LoadAppState(); err != nil {
@@ -116,111 +130,6 @@ func (c *AppConfig) GetUserConfigDir() string {
 	return c.UserConfigDir
 }
 
-func newViper(filename string) (*viper.Viper, error) {
-	v := viper.New()
-	v.SetConfigType("yaml")
-	v.SetConfigName(filename)
-	return v, nil
-}
-
-// LoadConfig gets the user's config
-func LoadConfig(filename string, withDefaults bool) (*viper.Viper, string, error) {
-	v, err := newViper(filename)
-	if err != nil {
-		return nil, "", err
-	}
-	if withDefaults {
-		if err = LoadDefaults(v, GetDefaultConfig()); err != nil {
-			return nil, "", err
-		}
-		if err = LoadDefaults(v, GetPlatformDefaultConfig()); err != nil {
-			return nil, "", err
-		}
-	}
-	configPath, err := LoadAndMergeFile(v, filename+".yml")
-	if err != nil {
-		return nil, "", err
-	}
-	return v, configPath, nil
-}
-
-// LoadDefaults loads in the defaults defined in this file
-func LoadDefaults(v *viper.Viper, defaults []byte) error {
-	return v.MergeConfig(bytes.NewBuffer(defaults))
-}
-
-func prepareConfigFile(filename string) (string, error) {
-	// chucking my name there is not for vanity purposes, the xdg spec (and that
-	// function) requires a vendor name. May as well line up with github
-	configDirs := configdir.New("jesseduffield", "lazynpm")
-	folder := configDirs.QueryFolderContainsFile(filename)
-	if folder == nil {
-		// create the file as empty
-		folders := configDirs.QueryFolders(configdir.Global)
-		if err := folders[0].WriteFile(filename, []byte{}); err != nil {
-			return "", err
-		}
-		folder = configDirs.QueryFolderContainsFile(filename)
-	}
-	return filepath.Join(folder.Path, filename), nil
-}
-
-// LoadAndMergeFile Loads the config/state file, creating
-// the file has an empty one if it does not exist
-func LoadAndMergeFile(v *viper.Viper, filename string) (string, error) {
-	configPath, err := prepareConfigFile(filename)
-	if err != nil {
-		return "", err
-	}
-
-	v.AddConfigPath(filepath.Dir(configPath))
-	return configPath, v.MergeInConfig()
-}
-
-// WriteToUserConfig adds a key/value pair to the user's config and saves it
-func (c *AppConfig) WriteToUserConfig(key string, value interface{}) error {
-	// reloading the user config directly (without defaults) so that we're not
-	// writing any defaults back to the user's config
-	v, _, err := LoadConfig("config", false)
-	if err != nil {
-		return err
-	}
-
-	v.Set(key, value)
-	return v.WriteConfig()
-}
-
-// SaveAppState marshalls the AppState struct and writes it to the disk
-func (c *AppConfig) SaveAppState() error {
-	marshalledAppState, err := yaml.Marshal(c.AppState)
-	if err != nil {
-		return err
-	}
-
-	filepath, err := prepareConfigFile("state.yml")
-	if err != nil {
-		return err
-	}
-
-	return ioutil.WriteFile(filepath, marshalledAppState, 0644)
-}
-
-// LoadAppState loads recorded AppState from file
-func (c *AppConfig) LoadAppState() error {
-	filepath, err := prepareConfigFile("state.yml")
-	if err != nil {
-		return err
-	}
-	appStateBytes, err := ioutil.ReadFile(filepath)
-	if err != nil {
-		return err
-	}
-	if len(appStateBytes) == 0 {
-		return yaml.Unmarshal(getDefaultAppState(), c.AppState)
-	}
-	return yaml.Unmarshal(appStateBytes, c.AppState)
-}
-
 // GetDefaultConfig returns the application default configuration
 func GetDefaultConfig() []byte {
 	return []byte(
@@ -240,6 +149,9 @@ func GetDefaultConfig() []byte {
       - blue
     selectedLineBgColor:
       - blue
+    selectedLineFgColor:
+      - white
+      - bold
 update:
   method: prompt # can be: prompt | background | never
   days: 14 # how often a update is checked for
@@ -253,6 +165,7 @@ keybinding:
     return: '<esc>'
     quitWithoutChangingDirectory: 'Q'
     togglePanel: '<tab>'
+    prevPanel: '<backtab>'
     prevItem: '<up>'
     nextItem: '<down>'
     prevItem-alt: 'k'
@@ -307,18 +220,4 @@ keybinding:
   dependencies:
     changeType: 't'
 `)
-}
-
-// AppState stores data between runs of the app like when the last update check
-// was performed
-type AppState struct {
-	LastUpdateCheck int64
-	RecentPackages  []string
-}
-
-func getDefaultAppState() []byte {
-	return []byte(`
-    lastUpdateCheck: 0
-    recentPackages: []
-  `)
 }

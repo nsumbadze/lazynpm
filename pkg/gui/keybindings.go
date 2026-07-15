@@ -51,6 +51,7 @@ var keyMapReversed = map[gocui.Key]string{
 	gocui.KeyArrowDown:  "▼",
 	gocui.KeyArrowLeft:  "◄",
 	gocui.KeyArrowRight: "►",
+	gocui.KeyBacktab:    "shift+tab",
 	gocui.KeyTab:        "tab",        // ctrl+i
 	gocui.KeyEnter:      "enter",      // ctrl+m
 	gocui.KeyEsc:        "esc",        // ctrl+[, ctrl+3
@@ -130,6 +131,8 @@ var keymap = map[string]interface{}{
 	"<c-_>":       gocui.KeyCtrlUnderscore,
 	"<backspace>": gocui.KeyBackspace,
 	"<tab>":       gocui.KeyTab,
+	"<backtab>":   gocui.KeyBacktab,
+	"<s-tab>":     gocui.KeyBacktab,
 	"<enter>":     gocui.KeyEnter,
 	"<esc>":       gocui.KeyEsc,
 	"<space>":     gocui.KeySpace,
@@ -176,7 +179,7 @@ func GetKeyDisplay(key interface{}) string {
 		keyInt = int(key)
 	}
 
-	return string(keyInt)
+	return string(rune(keyInt))
 }
 
 func (gui *Gui) getKey(name string) interface{} {
@@ -514,13 +517,7 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 	}
 
 	for _, viewName := range []string{"status", "packages", "deps", "scripts", "tarballs", "menu"} {
-		bindings = append(bindings, []*Binding{
-			{ViewName: viewName, Key: gui.getKey("universal.togglePanel"), Handler: gui.nextView},
-			{ViewName: viewName, Key: gui.getKey("universal.prevBlock"), Handler: gui.previousView},
-			{ViewName: viewName, Key: gui.getKey("universal.nextBlock"), Handler: gui.nextView},
-			{ViewName: viewName, Key: gui.getKey("universal.prevBlock-alt"), Handler: gui.previousView},
-			{ViewName: viewName, Key: gui.getKey("universal.nextBlock-alt"), Handler: gui.nextView},
-		}...)
+		bindings = append(bindings, gui.panelNavigationBindings(viewName)...)
 	}
 
 	// Appends keybindings to jump to a particular sideView using numbers
@@ -559,6 +556,17 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 	}
 
 	return bindings
+}
+
+func (gui *Gui) panelNavigationBindings(viewName string) []*Binding {
+	return []*Binding{
+		{ViewName: viewName, Key: gui.getKey("universal.togglePanel"), Handler: gui.nextView},
+		{ViewName: viewName, Key: gui.getKey("universal.prevPanel"), Handler: gui.previousView},
+		{ViewName: viewName, Key: gui.getKey("universal.prevBlock"), Handler: gui.previousView},
+		{ViewName: viewName, Key: gui.getKey("universal.nextBlock"), Handler: gui.nextView},
+		{ViewName: viewName, Key: gui.getKey("universal.prevBlock-alt"), Handler: gui.previousView},
+		{ViewName: viewName, Key: gui.getKey("universal.nextBlock-alt"), Handler: gui.nextView},
+	}
 }
 
 func (gui *Gui) keybindings(g *gocui.Gui) error {

@@ -13,6 +13,7 @@ type CommandView struct {
 	View      *gocui.View
 	Cmd       *exec.Cmd
 	Cancelled bool
+	StartErr  error
 }
 
 func (cv *CommandView) Status() string {
@@ -22,6 +23,10 @@ func (cv *CommandView) Status() string {
 
 	if cv.Cancelled {
 		return utils.ColoredString("*", color.FgRed, color.Bold)
+	}
+
+	if cv.StartErr != nil {
+		return utils.ColoredString("X", color.FgRed, color.Bold)
 	}
 
 	if cv.Cmd.ProcessState == nil {
@@ -36,7 +41,7 @@ func (cv *CommandView) Status() string {
 }
 
 func (cv *CommandView) Running() bool {
-	return cv.Cmd.ProcessState == nil
+	return cv.StartErr == nil && cv.Cmd.ProcessState == nil
 }
 
 type CommandViewMap map[string]*CommandView

@@ -200,10 +200,27 @@ func (gui *Gui) renderString(viewName, s string) {
 func (gui *Gui) optionsMapToString(optionsMap map[string]string) string {
 	optionsArray := make([]string, 0)
 	for key, description := range optionsMap {
-		optionsArray = append(optionsArray, key+": "+description)
+		optionsArray = append(optionsArray, fmt.Sprintf("[%s] %s", key, description))
 	}
 	sort.Strings(optionsArray)
-	return strings.Join(optionsArray, ", ")
+	return strings.Join(optionsArray, "  •  ")
+}
+
+func (gui *Gui) panelTitle(viewName string, number int, title string) string {
+	currentView := gui.g.CurrentView()
+	focused := currentView != nil && currentView.Name() == viewName
+	if currentView == nil {
+		focused = viewName == "packages"
+	}
+	return formatPanelTitle(number, title, focused)
+}
+
+func formatPanelTitle(number int, title string, focused bool) string {
+	marker := " "
+	if focused {
+		marker = ">"
+	}
+	return fmt.Sprintf("%s %d %s", marker, number, title)
 }
 
 func (gui *Gui) renderOptionsMap(optionsMap map[string]string) error {
@@ -267,6 +284,9 @@ func (gui *Gui) currentViewName() string {
 
 func (gui *Gui) resizeCurrentPopupPanel(g *gocui.Gui) error {
 	v := g.CurrentView()
+	if v != nil && v.Name() == packageSearchInputViewName {
+		return gui.layoutPackageSearchPanel(g)
+	}
 	if gui.isPopupPanel(v.Name()) {
 		return gui.resizePopupPanel(g, v)
 	}
@@ -328,17 +348,23 @@ func (gui *Gui) renderPanelOptions() error {
 }
 
 func (gui *Gui) renderGlobalOptions() error {
+	jumpRange := "1-4"
+	if gui.showTarballsView() {
+		jumpRange = "1-5"
+	}
+
 	return gui.renderOptionsMap(map[string]string{
 		fmt.Sprintf("%s/%s", gui.getKeyDisplay("universal.scrollUpMain"), gui.getKeyDisplay("universal.scrollDownMain")):                                                                                 gui.Tr.SLocalize("scroll"),
 		fmt.Sprintf("%s %s %s %s", gui.getKeyDisplay("universal.prevBlock"), gui.getKeyDisplay("universal.nextBlock"), gui.getKeyDisplay("universal.prevItem"), gui.getKeyDisplay("universal.nextItem")): gui.Tr.SLocalize("navigate"),
 		fmt.Sprintf("%s/%s", gui.getKeyDisplay("universal.return"), gui.getKeyDisplay("universal.quit")):                                                                                                 gui.Tr.SLocalize("close"),
 		gui.getKeyDisplay("universal.optionMenu"): gui.Tr.SLocalize("menu"),
-		"1-4": gui.Tr.SLocalize("jump"),
+		jumpRange: gui.Tr.SLocalize("jump"),
 	})
 }
 
 func (gui *Gui) isPopupPanel(viewName string) bool {
-	return viewName == "commitMessage" || viewName == "credentials" || viewName == "confirmation" || viewName == "menu"
+	return viewName == "commitMessage" || viewName == "credentials" || viewName == "confirmation" || viewName == "menu" ||
+		viewName == packageSearchResultsViewName || viewName == packageSearchInputViewName || viewName == packageSearchDetailsViewName
 }
 
 func (gui *Gui) popupPanelFocused() bool {

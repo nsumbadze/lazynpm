@@ -163,13 +163,6 @@ func (gui *Gui) handleChangeDepType(dep *commands.Dependency) error {
 // this is admittedly a little weird. We're going to store the command against
 // the dep where you initiated the command, but it has nothing to do with that dep.
 func (gui *Gui) handleAddDependency(dep *commands.Dependency) error {
-	prompt := func(cmdStr string) error {
-		return gui.createPromptPanel(gui.getDepsView(), "enter dependency name", "", func(input string) error {
-			newCmdStr := fmt.Sprintf("%s %s", cmdStr, input)
-			return gui.newMainCommand(newCmdStr, dep.ID(), newMainCommandOptions{})
-		})
-	}
-
 	kindKeyMap := commands.KindKeyMap()
 	kindFlags := commands.KindFlags()
 	menuItems := make([]*menuItem, 0, len(kindFlags))
@@ -179,7 +172,7 @@ func (gui *Gui) handleAddDependency(dep *commands.Dependency) error {
 		menuItems = append(menuItems, &menuItem{
 			displayStrings: []string{kindKeyMap[kindFlag.Kind], utils.ColoredString(cmdStr, color.FgYellow)},
 			onPress: func() error {
-				return prompt(cmdStr)
+				return gui.createPackageSearchPanel(cmdStr, dep.ID())
 			},
 		})
 	}
@@ -196,6 +189,8 @@ func (gui *Gui) handleEditDepConstraint(dep *commands.Dependency) error {
 }
 
 func (gui *Gui) refreshDepsView() {
-	displayStrings := presentation.GetDependencyListDisplayStrings(gui.State.Deps, gui.State.CommandViewMap, gui.getLeftSideWidth() > 70)
-	gui.renderDisplayStrings(gui.getDepsView(), displayStrings)
+	depsView := gui.getDepsView()
+	width, _ := depsView.Size()
+	displayStrings := presentation.GetDependencyListDisplayStrings(gui.State.Deps, gui.State.CommandViewMap, width)
+	gui.renderDisplayStrings(depsView, displayStrings)
 }

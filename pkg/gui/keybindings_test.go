@@ -1,9 +1,12 @@
 package gui
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/jesseduffield/gocui"
+	"github.com/jesseduffield/lazynpm/pkg/commands"
+	"github.com/jesseduffield/lazynpm/pkg/config"
 )
 
 func TestOptionsMapToString(t *testing.T) {
@@ -57,6 +60,11 @@ func TestGetKeyDisplay(t *testing.T) {
 			key:      gocui.KeyCtrlA,
 			expected: "ctrl+a",
 		},
+		{
+			name:     "Given backtab When formatting Then it returns shift-tab",
+			key:      gocui.KeyBacktab,
+			expected: "shift+tab",
+		},
 	}
 
 	for _, testCase := range testCases {
@@ -68,4 +76,37 @@ func TestGetKeyDisplay(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestBacktabKeyAliases(t *testing.T) {
+	if keymap["<backtab>"] != gocui.KeyBacktab {
+		t.Fatalf("<backtab> does not map to gocui.KeyBacktab")
+	}
+	if keymap["<s-tab>"] != gocui.KeyBacktab {
+		t.Fatalf("<s-tab> does not map to gocui.KeyBacktab")
+	}
+}
+
+func TestDefaultBacktabBindingNavigatesToPreviousPanel(t *testing.T) {
+	appConfig := commands.NewDummyAppConfig()
+	appConfig.UserConfig.SetConfigType("yaml")
+	if err := appConfig.UserConfig.ReadConfig(bytes.NewReader(config.GetDefaultConfig())); err != nil {
+		t.Fatalf("read default config: %v", err)
+	}
+	gui := &Gui{Config: appConfig}
+
+	bindings := gui.panelNavigationBindings("deps")
+
+	for _, binding := range bindings {
+		if binding.Key == gocui.KeyBacktab {
+			if binding.ViewName != "deps" {
+				t.Fatalf("backtab binding view = %q, want deps", binding.ViewName)
+			}
+			if binding.Handler == nil {
+				t.Fatal("backtab binding has no handler")
+			}
+			return
+		}
+	}
+	t.Fatal("default dependency-panel bindings do not include backtab")
 }

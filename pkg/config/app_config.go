@@ -165,6 +165,7 @@ keybinding:
     return: '<esc>'
     quitWithoutChangingDirectory: 'Q'
     togglePanel: '<tab>'
+    prevPanel: '<backtab>'
     prevItem: '<up>'
     nextItem: '<down>'
     prevItem-alt: 'k'

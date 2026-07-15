@@ -101,6 +101,7 @@ const (
 	KeyArrowDown      = Key(termbox.KeyArrowDown)
 	KeyArrowLeft      = Key(termbox.KeyArrowLeft)
 	KeyArrowRight     = Key(termbox.KeyArrowRight)
+	KeyBacktab        = Key(termbox.KeyBacktab)
 
 	MouseLeft      = Key(termbox.MouseLeft)
 	MouseMiddle    = Key(termbox.MouseMiddle)

@@ -380,7 +380,7 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "packages",
 			Key:         gui.getKey("universal.new"),
 			Handler:     gui.wrappedHandler(gui.handleAddPackage),
-			Description: "add package to list",
+			Description: "install npm package or add local package",
 		},
 		{
 			ViewName:    "packages",
@@ -487,7 +487,7 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 		{
 			ViewName:    "deps",
 			Key:         gui.getKey("universal.new"),
-			Handler:     gui.wrappedDependencyHandler(gui.handleAddDependency),
+			Handler:     gui.wrappedHandler(gui.handleAddDependency),
 			Description: fmt.Sprintf("%s new dependency", utils.ColoredString("`npm install`", color.FgYellow)),
 		},
 		{

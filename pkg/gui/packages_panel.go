@@ -226,6 +226,19 @@ func (gui *Gui) handleRemovePackage(pkg *commands.Package) error {
 }
 
 func (gui *Gui) handleAddPackage() error {
+	return gui.createMenu("Add package", gui.packageAddMenuItems(), createMenuOptions{showCancel: true})
+}
+
+func (gui *Gui) packageAddMenuItems() []*menuItem {
+	menuItems := gui.dependencyInstallMenuItems(gui.currentPackage().ID())
+	menuItems = append(menuItems, &menuItem{
+		displayStrings: []string{"local package path", "add another package to the list"},
+		onPress:        gui.handleAddLocalPackage,
+	})
+	return menuItems
+}
+
+func (gui *Gui) handleAddLocalPackage() error {
 	return gui.createPromptPanel(gui.getPackagesView(), "Add package path to add", "", func(input string) error {
 		configPath := input
 		if !strings.HasSuffix(configPath, "package.json") {

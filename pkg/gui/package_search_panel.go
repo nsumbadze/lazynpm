@@ -25,7 +25,7 @@ const (
 type packageSearchState struct {
 	Active        bool
 	CommandPrefix string
-	DependencyID  string
+	ContextID     string
 	Query         string
 	Results       []commands.NpmPackageSearchResult
 	SelectedLine  int
@@ -36,13 +36,13 @@ type packageSearchState struct {
 	mu            sync.Mutex
 }
 
-func (gui *Gui) createPackageSearchPanel(commandPrefix, dependencyID string) error {
+func (gui *Gui) createPackageSearchPanel(commandPrefix, contextID string) error {
 	gui.onNewPopupPanel()
 	state := gui.State.PackageSearch
 	state.mu.Lock()
 	state.Active = true
 	state.CommandPrefix = commandPrefix
-	state.DependencyID = dependencyID
+	state.ContextID = contextID
 	state.Query = ""
 	state.Results = nil
 	state.SelectedLine = 0
@@ -259,7 +259,7 @@ func (gui *Gui) handlePackageSearchInstall(g *gocui.Gui, v *gocui.View) error {
 	}
 	result := state.Results[state.SelectedLine]
 	commandPrefix := state.CommandPrefix
-	dependencyID := state.DependencyID
+	contextID := state.ContextID
 	state.mu.Unlock()
 
 	packageName, err := execsafe.ValidatePackageName(result.Name)
@@ -269,7 +269,7 @@ func (gui *Gui) handlePackageSearchInstall(g *gocui.Gui, v *gocui.View) error {
 	if err := gui.closePackageSearchPanel(g, v); err != nil {
 		return err
 	}
-	return gui.newMainCommand(fmt.Sprintf("%s %s", commandPrefix, packageName.String()), dependencyID, newMainCommandOptions{})
+	return gui.newMainCommand(fmt.Sprintf("%s %s", commandPrefix, packageName.String()), contextID, newMainCommandOptions{})
 }
 
 func (gui *Gui) closePackageSearchPanel(g *gocui.Gui, v *gocui.View) error {

@@ -39,7 +39,7 @@ func (m *NpmManager) SearchPackages(query string, limit int) ([]NpmPackageSearch
 		fmt.Sprintf("--searchlimit=%d", limit),
 		query,
 	)
-	output, err := m.OSCommand.RunExecutableWithOutput(cmd)
+	output, err := m.OSCommand.RunExecutableWithStdout(cmd)
 	if err != nil {
 		return nil, err
 	}

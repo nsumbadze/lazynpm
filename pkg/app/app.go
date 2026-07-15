@@ -136,7 +136,12 @@ func (app *App) Close() error {
 func (app *App) KnownError(err error) (string, bool) {
 	errorMessage := err.Error()
 
-	mappings := []errorMapping{}
+	mappings := []errorMapping{
+		{
+			originalError: gui.ErrNotInNpmPackage.Error(),
+			newError:      "lazynpm must be opened inside an npm package (a directory containing package.json), or pass one with --path",
+		},
+	}
 
 	for _, mapping := range mappings {
 		if strings.Contains(errorMessage, mapping.originalError) {

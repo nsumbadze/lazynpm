@@ -229,4 +229,5 @@ var ti_funcs = []int16{
 var ti_keys = []int16{
 	66, 68 /* apparently not a typo; 67 is F10 for whatever reason */, 69, 70,
 	71, 72, 73, 74, 75, 67, 216, 217, 77, 59, 76, 164, 82, 81, 87, 61, 79, 83,
+	148,
 }

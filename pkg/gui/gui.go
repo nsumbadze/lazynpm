@@ -38,6 +38,10 @@ const (
 
 const StartupPopupVersion = 1
 
+// ErrNotInNpmPackage is returned when no package can be found from the current
+// directory and there is no recent package to fall back to.
+var ErrNotInNpmPackage = errors.New("Must open lazynpm in an npm package")
+
 // OverlappingEdges determines if panel edges overlap
 var OverlappingEdges = false
 
@@ -362,7 +366,7 @@ func (gui *Gui) updateRecentPackagesList() error {
 		// TODO: ensure this actually contains a package.json file (meaning it won't be filtered out)
 		return os.Chdir(recentPackages[0])
 	}
-	return errors.New("Must open lazynpm in an npm package")
+	return ErrNotInNpmPackage
 }
 
 func (gui *Gui) showInitialPopups(tasks []func(chan struct{}) error) {

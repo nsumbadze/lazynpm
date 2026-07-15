@@ -49,6 +49,7 @@ keybinding:
     return: '<esc>' # return to previous menu, will quit if there's nowhere to return
     quitWithoutChangingDirectory: 'Q'
     togglePanel: '<tab>' # goto the next panel
+    prevPanel: '<backtab>' # goto the previous panel
     prevItem: '<up>' # go one line up
     nextItem: '<down>' # go one line down
     prevItem-alt: 'k' # go one line up

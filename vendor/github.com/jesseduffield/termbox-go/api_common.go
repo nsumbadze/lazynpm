@@ -67,6 +67,7 @@ const (
 	KeyArrowDown
 	KeyArrowLeft
 	KeyArrowRight
+	KeyBacktab
 	key_min // see terminfo
 	MouseLeft
 	MouseMiddle

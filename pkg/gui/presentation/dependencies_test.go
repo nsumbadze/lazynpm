@@ -54,3 +54,20 @@ func TestDependencyRowsTruncateLongLinkedPaths(t *testing.T) {
 	assert.LessOrEqual(t, len(rendered), 45)
 	assert.Contains(t, rendered, "linked:")
 }
+
+func TestDependencyRowsShowLatestAvailableVersion(t *testing.T) {
+	dependency := &commands.Dependency{
+		Name:          "react",
+		Constraint:    "^18.2.0",
+		Kind:          "prod",
+		LatestVersion: "19.1.0",
+		PackageConfig: &commands.PackageConfig{Version: "18.2.0"},
+	}
+
+	displayStrings := GetDependencyListDisplayStrings([]*commands.Dependency{dependency}, commands.CommandViewMap{}, 52)
+	rendered := utils.Decolorise(utils.RenderDisplayStrings(displayStrings))
+
+	assert.LessOrEqual(t, len(rendered), 52)
+	assert.Contains(t, rendered, "18.2.0")
+	assert.Contains(t, rendered, "→ 19.1.0")
+}

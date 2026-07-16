@@ -14,6 +14,8 @@ type Dependency struct {
 	Path              string
 	Kind              string
 	ParentPackagePath string
+	WantedVersion     string
+	LatestVersion     string
 }
 
 func (d *Dependency) Linked() bool {

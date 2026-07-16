@@ -14,7 +14,7 @@ func TestKnownErrorFormatsMissingNpmPackage(t *testing.T) {
 	message, known := app.KnownError(fmt.Errorf("initialize application: %w", gui.ErrNotInNpmPackage))
 
 	assert.True(t, known)
-	assert.Equal(t, "lazynpm must be opened inside an npm package (a directory containing package.json), or pass one with --path", message)
+	assert.Equal(t, "lazynpm must be opened inside a Node package (a directory containing package.json), or pass one with --path", message)
 }
 
 func TestKnownErrorLeavesUnexpectedErrorsUnhandled(t *testing.T) {

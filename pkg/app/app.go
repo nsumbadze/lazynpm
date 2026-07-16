@@ -139,7 +139,7 @@ func (app *App) KnownError(err error) (string, bool) {
 	mappings := []errorMapping{
 		{
 			originalError: gui.ErrNotInNpmPackage.Error(),
-			newError:      "lazynpm must be opened inside an npm package (a directory containing package.json), or pass one with --path",
+			newError:      "lazynpm must be opened inside a Node package (a directory containing package.json), or pass one with --path",
 		},
 	}
 

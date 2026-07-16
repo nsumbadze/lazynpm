@@ -1,46 +1,59 @@
 package commands
 
 import (
-	"os/exec"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
 
-func TestSearchPackagesUsesStructuredNpmArguments(t *testing.T) {
-	osCommand := NewDummyOSCommand()
-	var executable string
-	var args []string
-	osCommand.SetCommand(func(name string, commandArgs ...string) *exec.Cmd {
-		executable = name
-		args = append([]string(nil), commandArgs...)
-		return exec.Command("sh", "-c", `printf '%s' 'npm warn deprecated config' >&2; printf '%s' '[{"name":"react","version":"19.1.0"}]'`)
-	})
-	manager := NewDummyNpmManagerWithOSCommand(osCommand)
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (function roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return function(request)
+}
+
+func searchResponse(statusCode int, body string) *http.Response {
+	return &http.Response{
+		StatusCode: statusCode,
+		Status:     http.StatusText(statusCode),
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}
+}
+
+func TestSearchPackagesUsesRegistryAPI(t *testing.T) {
+	client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		assert.Equal(t, "react", request.URL.Query().Get("text"))
+		assert.Equal(t, "7", request.URL.Query().Get("size"))
+		return searchResponse(http.StatusOK, `{"objects":[{"package":{"name":"react","version":"19.1.0"}}]}`), nil
+	})}
+	manager := NewDummyNpmManager()
+	manager.HTTPClient = client
 
 	results, err := manager.SearchPackages("  react  ", 7)
 
 	if assert.NoError(t, err) && assert.Len(t, results, 1) {
 		assert.Equal(t, "react", results[0].Name)
 	}
-	assert.Equal(t, "npm", executable)
-	assert.Equal(t, []string{"search", "--json", "--searchlimit=7", "react"}, args)
 }
 
-func TestSearchPackagesReturnsNpmStderrWhenCommandFails(t *testing.T) {
-	osCommand := NewDummyOSCommand()
-	osCommand.SetCommand(func(_ string, _ ...string) *exec.Cmd {
-		return exec.Command("sh", "-c", `printf '%s' 'npm error registry unavailable' >&2; exit 1`)
-	})
-	manager := NewDummyNpmManagerWithOSCommand(osCommand)
+func TestSearchPackagesReturnsRegistryFailure(t *testing.T) {
+	manager := NewDummyNpmManager()
+	manager.HTTPClient = &http.Client{Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
+		response := searchResponse(http.StatusServiceUnavailable, "registry unavailable")
+		response.Status = "503 Service Unavailable"
+		return response, nil
+	})}
 
 	_, err := manager.SearchPackages("react", 7)
 
-	assert.EqualError(t, err, "npm error registry unavailable")
+	assert.EqualError(t, err, "search package registry: 503 Service Unavailable")
 }
 
 func TestParseNpmPackageSearchResults(t *testing.T) {
-	output := `[
+	response := searchResponse(http.StatusOK, `{"objects":[{"package":
 		{
 			"name": "playwright",
 			"version": "1.55.0",
@@ -48,11 +61,10 @@ func TestParseNpmPackageSearchResults(t *testing.T) {
 			"date": "2025-08-01T00:00:00.000Z",
 			"publisher": {"username": "microsoft"},
 			"links": {"npm": "https://www.npmjs.com/package/playwright"}
-		},
-		{"name": "   ", "version": "0.0.0"}
-	]`
+		}},{"package":{"name": "   ", "version": "0.0.0"}}]}`)
+	defer response.Body.Close()
 
-	results, err := parseNpmPackageSearchResults(output)
+	results, err := parseNpmPackageSearchResults(response)
 
 	if assert.NoError(t, err) && assert.Len(t, results, 1) {
 		assert.Equal(t, "playwright", results[0].Name)
@@ -63,7 +75,9 @@ func TestParseNpmPackageSearchResults(t *testing.T) {
 }
 
 func TestParseNpmPackageSearchResultsRejectsInvalidJSON(t *testing.T) {
-	_, err := parseNpmPackageSearchResults("not-json")
+	response := searchResponse(http.StatusOK, "not-json")
+	defer response.Body.Close()
+	_, err := parseNpmPackageSearchResults(response)
 
-	assert.EqualError(t, err, "parse npm search results: invalid character 'o' in literal null (expecting 'u')")
+	assert.EqualError(t, err, "parse package search results: invalid character 'o' in literal null (expecting 'u')")
 }

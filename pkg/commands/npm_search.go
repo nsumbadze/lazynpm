@@ -3,6 +3,9 @@ package commands
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -32,29 +35,52 @@ func (m *NpmManager) SearchPackages(query string, limit int) ([]NpmPackageSearch
 		limit = 25
 	}
 
-	cmd := m.OSCommand.PrepareSubProcess(
-		"npm",
-		"search",
-		"--json",
-		fmt.Sprintf("--searchlimit=%d", limit),
-		query,
-	)
-	output, err := m.OSCommand.RunExecutableWithStdout(cmd)
+	endpoint := m.RegistryURL
+	if endpoint == "" {
+		endpoint = "https://registry.npmjs.org/-/v1/search"
+	}
+	parsedURL, err := url.Parse(endpoint)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("build package search URL: %w", err)
+	}
+	params := parsedURL.Query()
+	params.Set("text", query)
+	params.Set("size", strconv.Itoa(limit))
+	parsedURL.RawQuery = params.Encode()
+
+	request, err := http.NewRequest(http.MethodGet, parsedURL.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("build package search request: %w", err)
+	}
+	client := m.HTTPClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("search package registry: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("search package registry: %s", response.Status)
 	}
 
-	return parseNpmPackageSearchResults(output)
+	return parseNpmPackageSearchResults(response)
 }
 
-func parseNpmPackageSearchResults(output string) ([]NpmPackageSearchResult, error) {
-	var results []NpmPackageSearchResult
-	if err := json.Unmarshal([]byte(output), &results); err != nil {
-		return nil, fmt.Errorf("parse npm search results: %w", err)
+func parseNpmPackageSearchResults(response *http.Response) ([]NpmPackageSearchResult, error) {
+	var payload struct {
+		Objects []struct {
+			Package NpmPackageSearchResult `json:"package"`
+		} `json:"objects"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+		return nil, fmt.Errorf("parse package search results: %w", err)
 	}
 
-	filtered := make([]NpmPackageSearchResult, 0, len(results))
-	for _, result := range results {
+	filtered := make([]NpmPackageSearchResult, 0, len(payload.Objects))
+	for _, object := range payload.Objects {
+		result := object.Package
 		result.Name = strings.TrimSpace(result.Name)
 		if result.Name != "" {
 			filtered = append(filtered, result)

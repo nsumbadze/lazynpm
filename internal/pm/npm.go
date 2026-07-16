@@ -48,6 +48,14 @@ func (manager npmManager) AddDev(project ProjectRef, dependency DependencySpec) 
 	})
 }
 
+func (manager npmManager) AddOptional(project ProjectRef, dependency DependencySpec) CommandSpec {
+	return manager.spec(project, commandRequest{
+		kind: CommandKindAdd,
+		risk: RiskLevelMedium,
+		args: []string{"install", "--save-optional", dependency.String()},
+	})
+}
+
 func (manager npmManager) Remove(project ProjectRef, name PackageName) CommandSpec {
 	return manager.spec(project, commandRequest{
 		kind: CommandKindRemove,
@@ -61,6 +69,14 @@ func (manager npmManager) Update(project ProjectRef, name PackageName) CommandSp
 		kind: CommandKindUpdate,
 		risk: RiskLevelMedium,
 		args: []string{"update", name.String()},
+	})
+}
+
+func (manager npmManager) UpdateAll(project ProjectRef) CommandSpec {
+	return manager.spec(project, commandRequest{
+		kind: CommandKindUpdate,
+		risk: RiskLevelMedium,
+		args: []string{"update"},
 	})
 }
 

@@ -99,7 +99,11 @@ func (gui *Gui) scrollDownConfirmationPanel(g *gocui.Gui, v *gocui.View) error {
 }
 
 func (gui *Gui) handleRefresh(g *gocui.Gui, v *gocui.View) error {
-	return gui.refreshPackages()
+	if err := gui.refreshPackages(); err != nil {
+		return err
+	}
+	gui.requestAvailableUpdates(true)
+	return nil
 }
 
 func (gui *Gui) handleMouseDownMain(g *gocui.Gui, v *gocui.View) error {

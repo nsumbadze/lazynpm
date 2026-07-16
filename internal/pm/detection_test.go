@@ -26,13 +26,8 @@ func TestDetectPackageManager_usesPrecedence_whenOverridesAndProjectHintsConflic
 			want: DetectionResult{
 				ID:         ManagerIDPNPM,
 				Source:     DetectionSourceCLIOverride,
-				Supported:  false,
-				Executable: false,
-				Reason:     DetectionReasonUnsupported,
-				Warnings: []DetectionWarning{{
-					Code:    DetectionWarningUnsupported,
-					Message: "package manager pnpm is detected but execution support is not implemented yet",
-				}},
+				Supported:  true,
+				Executable: true,
 			},
 		},
 		{
@@ -45,13 +40,8 @@ func TestDetectPackageManager_usesPrecedence_whenOverridesAndProjectHintsConflic
 			want: DetectionResult{
 				ID:         ManagerIDYarn,
 				Source:     DetectionSourceEnvOverride,
-				Supported:  false,
-				Executable: false,
-				Reason:     DetectionReasonUnsupported,
-				Warnings: []DetectionWarning{{
-					Code:    DetectionWarningUnsupported,
-					Message: "package manager yarn is detected but execution support is not implemented yet",
-				}},
+				Supported:  true,
+				Executable: true,
 			},
 		},
 		{
@@ -143,24 +133,27 @@ func TestDetectPackageManager_selectsNPM_whenNPMLockfileExists(t *testing.T) {
 	}
 }
 
-func TestDetectPackageManager_reportsUnsupported_whenPNPMYarnOrBunDetected(t *testing.T) {
+func TestDetectPackageManager_selectsSupportedManagerOrReportsUnsupported(t *testing.T) {
 	tests := []struct {
 		name       string
 		files      map[string]string
 		wantID     ManagerID
 		wantSource DetectionSource
+		supported  bool
 	}{
 		{
-			name:       "pnpm lockfile is detected but unsupported",
+			name:       "pnpm lockfile selects pnpm",
 			files:      map[string]string{"pnpm-lock.yaml": "lockfileVersion: '9'"},
 			wantID:     ManagerIDPNPM,
 			wantSource: DetectionSourceLockfile,
+			supported:  true,
 		},
 		{
-			name:       "yarn package metadata is detected but unsupported",
+			name:       "yarn package metadata selects yarn",
 			files:      map[string]string{"package.json": `{"packageManager":"yarn@4.1.0"}`},
 			wantID:     ManagerIDYarn,
 			wantSource: DetectionSourcePackageMetadata,
+			supported:  true,
 		},
 		{
 			name:       "bun lockfile is detected but unsupported",
@@ -181,16 +174,32 @@ func TestDetectPackageManager_reportsUnsupported_whenPNPMYarnOrBunDetected(t *te
 			// Then: the signal is reported but no executable adapter is exposed.
 			assert.Equal(t, tt.wantID, got.ID)
 			assert.Equal(t, tt.wantSource, got.Source)
-			assert.False(t, got.Supported)
-			assert.False(t, got.Executable)
-			assert.Equal(t, DetectionReasonUnsupported, got.Reason)
-			assert.Nil(t, got.Manager)
-			assert.Equal(t, []DetectionWarning{{
-				Code:    DetectionWarningUnsupported,
-				Message: "package manager " + string(tt.wantID) + " is detected but execution support is not implemented yet",
-			}}, got.Warnings)
+			assert.Equal(t, tt.supported, got.Supported)
+			assert.Equal(t, tt.supported, got.Executable)
+			if tt.supported {
+				assert.NotNil(t, got.Manager)
+				assert.Equal(t, tt.wantID, got.Manager.ID())
+				assert.Empty(t, got.Warnings)
+			} else {
+				assert.Equal(t, DetectionReasonUnsupported, got.Reason)
+				assert.Nil(t, got.Manager)
+				assert.Equal(t, []DetectionWarning{{
+					Code:    DetectionWarningUnsupported,
+					Message: "package manager " + string(tt.wantID) + " is detected but execution support is not implemented yet",
+				}}, got.Warnings)
+			}
 		})
 	}
+}
+
+func TestDetectPackageManagerUsesProjectSignalsToSelectYarnGenerationWithOverride(t *testing.T) {
+	project := newDetectionProject(t, map[string]string{
+		".yarnrc.yml": "nodeLinker: node-modules",
+	})
+
+	result := DetectPackageManager(DetectionRequest{Project: project, EnvOverride: "yarn"})
+
+	assert.Equal(t, "yarn up react", result.Manager.Update(project, NewPackageName("react")).Preview)
 }
 
 func TestDetectPackageManager_defaultsToNPMWithWarning_whenProjectHintsAreAmbiguous(t *testing.T) {

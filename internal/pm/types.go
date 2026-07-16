@@ -102,8 +102,10 @@ type PackageManager interface {
 	Install(ProjectRef) CommandSpec
 	Add(ProjectRef, DependencySpec) CommandSpec
 	AddDev(ProjectRef, DependencySpec) CommandSpec
+	AddOptional(ProjectRef, DependencySpec) CommandSpec
 	Remove(ProjectRef, PackageName) CommandSpec
 	Update(ProjectRef, PackageName) CommandSpec
+	UpdateAll(ProjectRef) CommandSpec
 	RunScript(ProjectRef, ScriptName, []string) CommandSpec
 	Pack(ProjectRef) CommandSpec
 	Publish(ProjectRef, PublishOptions) CommandSpec

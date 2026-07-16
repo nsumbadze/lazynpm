@@ -40,7 +40,7 @@ const StartupPopupVersion = 1
 
 // ErrNotInNpmPackage is returned when no package can be found from the current
 // directory and there is no recent package to fall back to.
-var ErrNotInNpmPackage = errors.New("Must open lazynpm in an npm package")
+var ErrNotInNpmPackage = errors.New("Must open lazynpm in a Node package")
 
 // OverlappingEdges determines if panel edges overlap
 var OverlappingEdges = false
@@ -145,6 +145,10 @@ type guiState struct {
 	CurrentPackageIdx int
 	CommandViewMap    commands.CommandViewMap
 	PackageSearch     *packageSearchState
+	AvailableUpdates  map[string]commands.DependencyUpdate
+	UpdatesPath       string
+	UpdatesCheckedAt  time.Time
+	UpdatesLoading    bool
 }
 
 func (gui *Gui) resetState() {
@@ -158,9 +162,10 @@ func (gui *Gui) resetState() {
 			Tarballs: &tarballsPanelState{SelectedLine: 0},
 			Menu:     &menuPanelState{SelectedLine: 0},
 		},
-		Ptmx:           nil,
-		CommandViewMap: commands.CommandViewMap{},
-		PackageSearch:  &packageSearchState{},
+		Ptmx:             nil,
+		CommandViewMap:   commands.CommandViewMap{},
+		PackageSearch:    &packageSearchState{},
+		AvailableUpdates: map[string]commands.DependencyUpdate{},
 	}
 }
 
@@ -248,7 +253,11 @@ func (gui *Gui) slowRefreshPackages() error {
 		return nil
 	}
 
-	return gui.refreshPackages()
+	if err := gui.refreshPackages(); err != nil {
+		return err
+	}
+	gui.requestAvailableUpdates(false)
+	return nil
 }
 
 func (gui *Gui) fastRefreshPackages() error {
@@ -342,6 +351,7 @@ func (gui *Gui) loadNewRepo() error {
 	if err := gui.refreshPackages(); err != nil {
 		return err
 	}
+	gui.requestAvailableUpdates(true)
 
 	return nil
 }

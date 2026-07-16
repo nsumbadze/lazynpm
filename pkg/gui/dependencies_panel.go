@@ -6,6 +6,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/jesseduffield/gocui"
+	"github.com/jesseduffield/lazynpm/internal/pm"
 	"github.com/jesseduffield/lazynpm/pkg/commands"
 	"github.com/jesseduffield/lazynpm/pkg/gui/presentation"
 	"github.com/jesseduffield/lazynpm/pkg/utils"
@@ -29,6 +30,12 @@ func (gui *Gui) handleDepSelect(g *gocui.Gui, v *gocui.View) error {
 	if dep.PackageConfig != nil {
 		summary := presentation.PackageSummary(*dep.PackageConfig)
 		summary = fmt.Sprintf("%s\nConstraint: %s", summary, utils.ColoredString(dep.Constraint, color.FgMagenta))
+		if dep.WantedVersion != "" {
+			summary = fmt.Sprintf("%s\nWanted: %s", summary, utils.ColoredString(dep.WantedVersion, color.FgGreen))
+		}
+		if dep.LatestVersion != "" {
+			summary = fmt.Sprintf("%s\nLatest: %s", summary, utils.ColoredString(dep.LatestVersion, color.FgYellow))
+		}
 		summary = fmt.Sprintf("%s\nType: %s", summary, utils.ColoredString(dep.KindKey(), presentation.KindColor(dep.Kind)))
 		if dep.Linked() {
 			summary = fmt.Sprintf("%s\nLinked to: %s", summary, utils.ColoredString(dep.LinkPath, color.FgCyan))
@@ -53,13 +60,19 @@ func (gui *Gui) linkPathMap() map[string]bool {
 }
 
 func (gui *Gui) handleDepInstall(dep *commands.Dependency) error {
-	cmdStr := fmt.Sprintf("npm install %s", dep.Name)
-	return gui.newMainCommand(cmdStr, dep.ID(), newMainCommandOptions{})
+	manager, project, err := gui.packageManagerFor(dep.ParentPackagePath)
+	if err != nil {
+		return err
+	}
+	return gui.newMainCommandSpec(manager.Add(project, pm.NewDependencySpec(dep.Name)), dep.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) handleDepUpdate(dep *commands.Dependency) error {
-	cmdStr := fmt.Sprintf("npm update %s", dep.Name)
-	return gui.newMainCommand(cmdStr, dep.ID(), newMainCommandOptions{})
+	manager, project, err := gui.packageManagerFor(dep.ParentPackagePath)
+	if err != nil {
+		return err
+	}
+	return gui.newMainCommandSpec(manager.Update(project, pm.NewPackageName(dep.Name)), dep.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) handleOpenDepPackageConfig(dep *commands.Dependency) error {
@@ -71,44 +84,27 @@ func (gui *Gui) handleOpenDepPackageConfig(dep *commands.Dependency) error {
 }
 
 func (gui *Gui) handleDepUninstall(dep *commands.Dependency) error {
-	var menuItems []*menuItem
-
-	if dep.Kind == "peer" {
-		// I have no idea how peer dependencies work, so we're just using the one option here
-		uninstallStr := fmt.Sprintf("npm uninstall %s", dep.Name)
-
-		menuItems = []*menuItem{
-			{
-				displayStrings: []string{"uninstall", utils.ColoredString(uninstallStr, color.FgYellow)},
-				onPress: func() error {
-					return gui.newMainCommand(uninstallStr, dep.ID(), newMainCommandOptions{})
-				},
+	manager, project, err := gui.packageManagerFor(dep.ParentPackagePath)
+	if err != nil {
+		return err
+	}
+	removeSpec := manager.Remove(project, pm.NewPackageName(dep.Name))
+	menuItems := []*menuItem{{
+		displayStrings: []string{"uninstall and save", utils.ColoredString(removeSpec.Preview, color.FgYellow)},
+		onPress: func() error {
+			return gui.newMainCommandSpec(removeSpec, dep.ID(), newMainCommandOptions{})
+		},
+	}}
+	if manager.ID() == pm.ManagerIDNPM && dep.Kind != "peer" {
+		removeWithoutSave := removeSpec
+		removeWithoutSave.Args = []string{"uninstall", "--no-save", dep.Name}
+		removeWithoutSave.Preview = fmt.Sprintf("npm uninstall --no-save %s", dep.Name)
+		menuItems = append(menuItems, &menuItem{
+			displayStrings: []string{"just uninstall", utils.ColoredString(removeWithoutSave.Preview, color.FgYellow)},
+			onPress: func() error {
+				return gui.newMainCommandSpec(removeWithoutSave, dep.ID(), newMainCommandOptions{})
 			},
-		}
-	} else {
-		kindMap := map[string]string{
-			"prod":     " --save",
-			"dev":      " --save-dev",
-			"optional": " --save-optional",
-		}
-
-		uninstallCmdStr := fmt.Sprintf("npm uninstall --no-save %s", dep.Name)
-		uninstallAndSaveCmdStr := fmt.Sprintf("npm uninstall%s %s", kindMap[dep.Kind], dep.Name)
-
-		menuItems = []*menuItem{
-			{
-				displayStrings: []string{"uninstall and save", utils.ColoredString(uninstallAndSaveCmdStr, color.FgYellow)},
-				onPress: func() error {
-					return gui.newMainCommand(uninstallAndSaveCmdStr, dep.ID(), newMainCommandOptions{})
-				},
-			},
-			{
-				displayStrings: []string{"just uninstall", utils.ColoredString(uninstallCmdStr, color.FgYellow)},
-				onPress: func() error {
-					return gui.newMainCommand(uninstallCmdStr, dep.ID(), newMainCommandOptions{})
-				},
-			},
-		}
+		})
 	}
 
 	return gui.createMenu("Uninstall dependency", menuItems, createMenuOptions{showCancel: true})
@@ -135,16 +131,20 @@ func (gui *Gui) wrappedDependencyHandler(f func(*commands.Dependency) error) fun
 }
 
 func (gui *Gui) handleChangeDepType(dep *commands.Dependency) error {
+	manager, project, err := gui.packageManagerFor(dep.ParentPackagePath)
+	if err != nil {
+		return err
+	}
 	kindKeyMap := commands.KindKeyMap()
 	kindFlags := commands.KindFlags()
 	menuItems := make([]*menuItem, 0, len(kindFlags))
 	for _, kindFlag := range kindFlags {
 		kindFlag := kindFlag
-		cmdStr := fmt.Sprintf("npm install %s %s", kindFlag.Flag, dep.Name)
+		spec := addDependencySpec(manager, project, kindFlag.Kind, pm.NewDependencySpec(dep.Name))
 		menuItems = append(menuItems, &menuItem{
-			displayStrings: []string{kindKeyMap[kindFlag.Kind], utils.ColoredString(cmdStr, color.FgYellow)},
+			displayStrings: []string{kindKeyMap[kindFlag.Kind], utils.ColoredString(spec.Preview, color.FgYellow)},
 			onPress: func() error {
-				return gui.newMainCommand(cmdStr, dep.ID(), newMainCommandOptions{onSuccess: func() {
+				return gui.newMainCommandSpec(spec, dep.ID(), newMainCommandOptions{onSuccess: func() {
 					for i, newDep := range gui.State.Deps {
 						if newDep.Name == dep.Name && newDep.Kind == kindFlag.Kind {
 							gui.State.Panels.Deps.SelectedLine = i
@@ -176,16 +176,21 @@ func (gui *Gui) handleAddDependencyFor(contextID string) error {
 }
 
 func (gui *Gui) dependencyInstallMenuItems(contextID string) []*menuItem {
+	manager := pm.NewNPM()
+	if gui.NpmManager != nil && gui.NpmManager.Manager != nil {
+		manager = gui.NpmManager.Manager
+	}
+	project := pm.NewProjectRef(gui.currentPackage().Path)
 	kindKeyMap := commands.KindKeyMap()
 	kindFlags := commands.KindFlags()
 	menuItems := make([]*menuItem, 0, len(kindFlags))
 	for _, kindFlag := range kindFlags {
-		kindFlag := kindFlag
-		cmdStr := fmt.Sprintf("npm install %s", kindFlag.Flag)
+		kind := kindFlag.Kind
+		preview := addDependencySpec(manager, project, kind, pm.NewDependencySpec("<package>")).Preview
 		menuItems = append(menuItems, &menuItem{
-			displayStrings: []string{kindKeyMap[kindFlag.Kind], utils.ColoredString(cmdStr, color.FgYellow)},
+			displayStrings: []string{kindKeyMap[kind], utils.ColoredString(preview, color.FgYellow)},
 			onPress: func() error {
-				return gui.createPackageSearchPanel(cmdStr, contextID)
+				return gui.createPackageSearchPanel(manager, project, kind, contextID)
 			},
 		})
 	}

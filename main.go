@@ -37,6 +37,9 @@ func main() {
 	configFilePath := ""
 	flaggy.String(&configFilePath, "", "config-file", "Path to a configuration file override")
 
+	packageManagerFlag := ""
+	flaggy.String(&packageManagerFlag, "", "package-manager", "Package manager override: npm, pnpm, or yarn")
+
 	flaggy.Parse()
 
 	if versionFlag {
@@ -56,13 +59,14 @@ func main() {
 	}
 
 	appConfig, err := config.NewAppConfig(config.AppConfigOptions{
-		Name:          "lazynpm",
-		Version:       version,
-		Commit:        commit,
-		BuildDate:     date,
-		BuildSource:   buildSource,
-		DebuggingFlag: debuggingFlag,
-		ConfigLoad:    config.DefaultConfigLoadOptions(configFilePath),
+		Name:                   "lazynpm",
+		Version:                version,
+		Commit:                 commit,
+		BuildDate:              date,
+		BuildSource:            buildSource,
+		DebuggingFlag:          debuggingFlag,
+		PackageManagerOverride: packageManagerFlag,
+		ConfigLoad:             config.DefaultConfigLoadOptions(configFilePath),
 	})
 	if err != nil {
 		log.Fatal(err.Error())

@@ -84,21 +84,21 @@ type packageMetadata struct {
 }
 
 func DetectPackageManager(request DetectionRequest) DetectionResult {
-	if result, ok := detectOverride(request.CLIOverride, DetectionSourceCLIOverride); ok {
+	signals := detectProjectSignals(request.Project)
+	if result, ok := detectOverride(request.CLIOverride, DetectionSourceCLIOverride, signals); ok {
 		return result
 	}
-	if result, ok := detectOverride(request.EnvOverride, DetectionSourceEnvOverride); ok {
+	if result, ok := detectOverride(request.EnvOverride, DetectionSourceEnvOverride, signals); ok {
 		return result
 	}
-	if result, ok := detectOverride(request.ConfigOverride, DetectionSourceConfigOverride); ok {
+	if result, ok := detectOverride(request.ConfigOverride, DetectionSourceConfigOverride, signals); ok {
 		return result
 	}
 
-	signals := detectProjectSignals(request.Project)
 	return resultFromSignals(signals)
 }
 
-func detectOverride(raw string, source DetectionSource) (DetectionResult, bool) {
+func detectOverride(raw string, source DetectionSource, signals []DetectionSignal) (DetectionResult, bool) {
 	id, ok := parseManagerID(raw)
 	if id == "" {
 		return DetectionResult{}, false
@@ -106,7 +106,7 @@ func detectOverride(raw string, source DetectionSource) (DetectionResult, bool) 
 	if !ok {
 		return invalidResult(id, source), true
 	}
-	return resultForManager(id, source, nil), true
+	return resultForManager(id, source, signals), true
 }
 
 func detectProjectSignals(project ProjectRef) []DetectionSignal {
@@ -183,14 +183,23 @@ func ambiguousSignals(signals []DetectionSignal) bool {
 }
 
 func resultForManager(id ManagerID, source DetectionSource, signals []DetectionSignal) DetectionResult {
-	if id == ManagerIDNPM {
+	var manager PackageManager
+	switch id {
+	case ManagerIDNPM:
+		manager = NewNPM()
+	case ManagerIDPNPM:
+		manager = NewPNPM()
+	case ManagerIDYarn:
+		manager = yarnManagerForSignals(signals)
+	}
+	if manager != nil {
 		return DetectionResult{
-			ID:         ManagerIDNPM,
+			ID:         id,
 			Source:     source,
 			Supported:  true,
 			Executable: true,
 			Signals:    signals,
-			Manager:    NewNPM(),
+			Manager:    manager,
 		}
 	}
 	return DetectionResult{
@@ -205,6 +214,15 @@ func resultForManager(id ManagerID, source DetectionSource, signals []DetectionS
 		}},
 		Signals: signals,
 	}
+}
+
+func yarnManagerForSignals(signals []DetectionSignal) PackageManager {
+	for _, signal := range signals {
+		if signal.Path == ".yarnrc.yml" || (strings.HasPrefix(strings.ToLower(signal.Value), "yarn@") && !strings.HasPrefix(strings.ToLower(signal.Value), "yarn@1.")) {
+			return NewYarn()
+		}
+	}
+	return NewYarnClassic()
 }
 
 func invalidResult(id ManagerID, source DetectionSource) DetectionResult {

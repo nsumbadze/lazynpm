@@ -40,7 +40,7 @@ const StartupPopupVersion = 1
 
 // ErrNotInNpmPackage is returned when no package can be found from the current
 // directory and there is no recent package to fall back to.
-var ErrNotInNpmPackage = errors.New("Must open lazynpm in an npm package")
+var ErrNotInNpmPackage = errors.New("Must open lazynpm in a Node package")
 
 // OverlappingEdges determines if panel edges overlap
 var OverlappingEdges = false

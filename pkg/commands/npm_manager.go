@@ -3,12 +3,14 @@ package commands
 import (
 	"fmt"
 	"io/ioutil"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/buger/jsonparser"
 	"github.com/jesseduffield/lazynpm/internal/domain/packagejson"
+	"github.com/jesseduffield/lazynpm/internal/pm"
 	"github.com/jesseduffield/lazynpm/pkg/config"
 	"github.com/jesseduffield/lazynpm/pkg/i18n"
 	"github.com/sirupsen/logrus"
@@ -16,31 +18,83 @@ import (
 
 // NpmManager is our main git interface
 type NpmManager struct {
-	Log       *logrus.Entry
-	OSCommand *OSCommand
-	Tr        *i18n.Localizer
-	Config    config.AppConfigurer
-	NpmRoot   string
+	Log         *logrus.Entry
+	OSCommand   *OSCommand
+	Tr          *i18n.Localizer
+	Config      config.AppConfigurer
+	NpmRoot     string
+	Manager     pm.PackageManager
+	Detection   pm.DetectionResult
+	ManagerPath string
+	HTTPClient  *http.Client
+	RegistryURL string
 }
 
 // NewNpmManager it runs git commands
 func NewNpmManager(log *logrus.Entry, osCommand *OSCommand, tr *i18n.Localizer, config config.AppConfigurer) (*NpmManager, error) {
-	output, err := osCommand.RunCommandWithOutput("npm root -g")
-	if err != nil {
-		return nil, err
-	}
-	npmRoot := strings.TrimSpace(output)
-
 	return &NpmManager{
-		Log:       log,
-		OSCommand: osCommand,
-		Tr:        tr,
-		Config:    config,
-		NpmRoot:   npmRoot,
+		Log:         log,
+		OSCommand:   osCommand,
+		Tr:          tr,
+		Config:      config,
+		Manager:     pm.NewNPM(),
+		HTTPClient:  http.DefaultClient,
+		RegistryURL: "https://registry.npmjs.org/-/v1/search",
 	}, nil
 }
 
+func (m *NpmManager) DetectManager(projectPath string) pm.DetectionResult {
+	return pm.DetectPackageManager(pm.DetectionRequest{
+		Project:        pm.NewProjectRef(projectPath),
+		CLIOverride:    m.Config.GetPackageManagerOverride(),
+		EnvOverride:    os.Getenv("NODE_PKG_MANAGER"),
+		ConfigOverride: m.Config.GetUserConfig().GetString("packageManager"),
+	})
+}
+
+func (m *NpmManager) ManagerForProject(projectPath string) (pm.PackageManager, error) {
+	result := m.DetectManager(projectPath)
+	if !result.Executable || result.Manager == nil {
+		if len(result.Warnings) > 0 {
+			return nil, fmt.Errorf("%s", result.Warnings[0].Message)
+		}
+		return nil, fmt.Errorf("package manager %s is not executable", result.ID)
+	}
+	return result.Manager, nil
+}
+
+func (m *NpmManager) ConfigureProject(projectPath string) error {
+	result := m.DetectManager(projectPath)
+	if !result.Executable || result.Manager == nil {
+		if len(result.Warnings) > 0 {
+			return fmt.Errorf("%s", result.Warnings[0].Message)
+		}
+		return fmt.Errorf("package manager %s is not executable", result.ID)
+	}
+	if m.ManagerPath == projectPath && m.Manager.ID() == result.Manager.ID() {
+		return nil
+	}
+
+	m.Manager = result.Manager
+	m.Detection = result
+	m.ManagerPath = projectPath
+	m.NpmRoot = ""
+	if result.ID == pm.ManagerIDNPM || result.ID == pm.ManagerIDPNPM {
+		cmd := m.OSCommand.PrepareSubProcess(string(result.ID), "root", "-g")
+		output, err := m.OSCommand.RunExecutableWithStdout(cmd)
+		if err != nil {
+			m.Log.WithError(err).Warn("unable to locate global package root")
+		} else {
+			m.NpmRoot = strings.TrimSpace(output)
+		}
+	}
+	return nil
+}
+
 func (m *NpmManager) IsLinked(name string, path string) (bool, error) {
+	if m.NpmRoot == "" {
+		return false, nil
+	}
 	globalPath := filepath.Join(m.NpmRoot, name)
 	fileInfo, err := os.Lstat(globalPath)
 	if err != nil {

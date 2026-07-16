@@ -1,13 +1,10 @@
 package gui
 
 import (
-	"fmt"
 	"log"
 	"strings"
 
-	"github.com/fatih/color"
 	"github.com/jesseduffield/gocui"
-	"github.com/jesseduffield/lazynpm/pkg/utils"
 )
 
 // Binding - a keybinding mapping a key and modifier to a handler. The keypress
@@ -380,25 +377,25 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "packages",
 			Key:         gui.getKey("universal.new"),
 			Handler:     gui.wrappedHandler(gui.handleAddPackage),
-			Description: "install npm package or add local package",
+			Description: "install registry package or add local package",
 		},
 		{
 			ViewName:    "packages",
 			Key:         gui.getKey("packages.pack"),
 			Handler:     gui.wrappedPackageHandler(gui.handlePackPackage),
-			Description: fmt.Sprintf("%s package", utils.ColoredString("`npm pack`", color.FgYellow)),
+			Description: "pack package",
 		},
 		{
 			ViewName:    "packages",
 			Key:         gui.getKey("packages.link"),
 			Handler:     gui.wrappedHandler(gui.handleLinkPackage),
-			Description: fmt.Sprintf("%s (or unlink if already linked)", utils.ColoredString("`npm link <package>`", color.FgYellow)),
+			Description: "link package (or unlink if already linked)",
 		},
 		{
 			ViewName:    "packages",
 			Key:         gui.getKey("packages.globalLink"),
 			Handler:     gui.wrappedPackageHandler(gui.handleGlobalLinkPackage),
-			Description: fmt.Sprintf("%s (i.e. globally link) (or unlink if already linked)", utils.ColoredString("`npm link`", color.FgYellow)),
+			Description: "globally link package (or unlink if already linked)",
 		},
 		{
 			ViewName:    "packages",
@@ -410,13 +407,13 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "packages",
 			Key:         gui.getKey("universal.install"),
 			Handler:     gui.wrappedPackageHandler(gui.handleInstall),
-			Description: fmt.Sprintf("%s package", utils.ColoredString("`npm install`", color.FgYellow)),
+			Description: "install package dependencies",
 		},
 		{
 			ViewName:    "packages",
 			Key:         gui.getKey("packages.build"),
 			Handler:     gui.wrappedPackageHandler(gui.handleBuild),
-			Description: fmt.Sprintf("%s package", utils.ColoredString("`npm run build`", color.FgYellow)),
+			Description: "build package",
 		},
 		{
 			ViewName:    "packages",
@@ -428,13 +425,13 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "packages",
 			Key:         gui.getKey("universal.update"),
 			Handler:     gui.wrappedPackageHandler(gui.handlePackageUpdate),
-			Description: fmt.Sprintf("%s package", utils.ColoredString("`npm update`", color.FgYellow)),
+			Description: "update package dependencies",
 		},
 		{
 			ViewName:    "scripts",
 			Key:         gui.getKey("universal.select"),
 			Handler:     gui.wrappedScriptHandler(gui.handleRunScript),
-			Description: fmt.Sprintf("%s script", utils.ColoredString("`npm run`", color.FgYellow)),
+			Description: "run script",
 		},
 		{
 			ViewName:    "scripts",
@@ -458,7 +455,7 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "deps",
 			Key:         gui.getKey("universal.install"),
 			Handler:     gui.wrappedDependencyHandler(gui.handleDepInstall),
-			Description: fmt.Sprintf("%s dependency", utils.ColoredString("`npm install`", color.FgYellow)),
+			Description: "install dependency",
 		},
 		{
 			ViewName:    "deps",
@@ -470,13 +467,13 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "deps",
 			Key:         gui.getKey("universal.update"),
 			Handler:     gui.wrappedDependencyHandler(gui.handleDepUpdate),
-			Description: fmt.Sprintf("%s dependency", utils.ColoredString("`npm update`", color.FgYellow)),
+			Description: "update dependency",
 		},
 		{
 			ViewName:    "deps",
 			Key:         gui.getKey("universal.remove"),
 			Handler:     gui.wrappedDependencyHandler(gui.handleDepUninstall),
-			Description: fmt.Sprintf("%s dependency", utils.ColoredString("`npm uninstall`", color.FgYellow)),
+			Description: "uninstall dependency",
 		},
 		{
 			ViewName:    "deps",
@@ -488,7 +485,7 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "deps",
 			Key:         gui.getKey("universal.new"),
 			Handler:     gui.wrappedHandler(gui.handleAddDependency),
-			Description: fmt.Sprintf("%s new dependency", utils.ColoredString("`npm install`", color.FgYellow)),
+			Description: "install new dependency",
 		},
 		{
 			ViewName:    "deps",
@@ -506,13 +503,13 @@ func (gui *Gui) GetInitialKeybindings() []*Binding {
 			ViewName:    "tarballs",
 			Key:         gui.getKey("universal.install"),
 			Handler:     gui.wrappedTarballHandler(gui.handleInstallTarball),
-			Description: fmt.Sprintf("%s tarball", utils.ColoredString("`npm install`", color.FgYellow)),
+			Description: "install tarball",
 		},
 		{
 			ViewName:    "tarballs",
 			Key:         gui.getKey("packages.publish"),
 			Handler:     gui.wrappedTarballHandler(gui.handlePublishTarball),
-			Description: fmt.Sprintf("%s tarball", utils.ColoredString("`npm publish`", color.FgYellow)),
+			Description: "publish tarball",
 		},
 	}
 

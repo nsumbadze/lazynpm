@@ -15,12 +15,12 @@
 ## Dependencies Panel
 
 <pre>
-  <kbd>i</kbd>: [33m`npm install`[0m dependency
+  <kbd>i</kbd>: install dependency
   <kbd>o</kbd>: open package.json
-  <kbd>u</kbd>: [33m`npm update`[0m dependency
+  <kbd>u</kbd>: update dependency
   <kbd>d</kbd>: [33m`npm uninstall`[0m dependency
   <kbd>t</kbd>: change dependency type (prod/dev/optional)
-  <kbd>n</kbd>: [33m`npm install`[0m new dependency
+  <kbd>n</kbd>: install new dependency
   <kbd>e</kbd>: edit dependency constraint
   <kbd>,</kbd>: previous page
   <kbd>.</kbd>: next page
@@ -45,12 +45,12 @@
 
 <pre>
   <kbd>n</kbd>: add package to list
-  <kbd>p</kbd>: [33m`npm pack`[0m package
-  <kbd>l</kbd>: [33m`npm link <package>`[0m (or unlink if already linked)
-  <kbd>L</kbd>: [33m`npm link`[0m (i.e. globally link) (or unlink if already linked)
+  <kbd>p</kbd>: pack package
+  <kbd>l</kbd>: link package (or unlink if already linked)
+  <kbd>L</kbd>: globally link package (or unlink if already linked)
   <kbd>d</kbd>: remove package from list
-  <kbd>i</kbd>: [33m`npm install`[0m package
-  <kbd>b</kbd>: [33m`npm run build`[0m package
+  <kbd>i</kbd>: install package dependencies
+  <kbd>b</kbd>: build package
   <kbd>o</kbd>: open package.json
   <kbd>,</kbd>: previous page
   <kbd>.</kbd>: next page
@@ -62,7 +62,7 @@
 ## Scripts Panel
 
 <pre>
-  <kbd>space</kbd>: [33m`npm run`[0m script
+  <kbd>space</kbd>: run script
   <kbd>d</kbd>: remove script from package.json
   <kbd>e</kbd>: edit script
   <kbd>n</kbd>: add script
@@ -85,8 +85,8 @@
 
 <pre>
   <kbd>d</kbd>: delete tarball
-  <kbd>i</kbd>: [33m`npm install`[0m tarball
-  <kbd>P</kbd>: [33m`npm publish`[0m tarball
+  <kbd>i</kbd>: install tarball
+  <kbd>P</kbd>: publish tarball
   <kbd>,</kbd>: previous page
   <kbd>.</kbd>: next page
   <kbd><</kbd>: scroll to top

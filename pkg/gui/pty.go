@@ -12,6 +12,7 @@ import (
 	"github.com/creack/pty"
 	"github.com/fatih/color"
 	"github.com/jesseduffield/gocui"
+	"github.com/jesseduffield/lazynpm/internal/pm"
 	"github.com/jesseduffield/lazynpm/pkg/commands"
 	"github.com/jesseduffield/lazynpm/pkg/theme"
 	"github.com/jesseduffield/lazynpm/pkg/utils"
@@ -19,6 +20,13 @@ import (
 
 type newMainCommandOptions struct {
 	onSuccess func()
+	dir       string
+}
+
+func (gui *Gui) newMainCommandSpec(spec pm.CommandSpec, contextKey string, opts newMainCommandOptions) error {
+	cmd := gui.OSCommand.PrepareSubProcess(spec.Executable, spec.Args...)
+	cmd.Dir = spec.Dir
+	return gui.newMainCommandWithExecutable(cmd, spec.Preview, contextKey, opts)
 }
 
 func ptySize(view *gocui.View) *pty.Winsize {
@@ -39,7 +47,11 @@ func startPtyCommand(cmd *exec.Cmd, size *pty.Winsize) (*os.File, error) {
 
 func (gui *Gui) newMainCommand(cmdStr string, contextKey string, opts newMainCommandOptions) error {
 	cmd := gui.OSCommand.ExecutableFromString(cmdStr)
+	cmd.Dir = opts.dir
+	return gui.newMainCommandWithExecutable(cmd, cmdStr, contextKey, opts)
+}
 
+func (gui *Gui) newMainCommandWithExecutable(cmd *exec.Cmd, cmdStr string, contextKey string, opts newMainCommandOptions) error {
 	mainPanelLeft, mainPanelTop, mainPanelRight, mainPanelBottom, err := gui.getMainViewDimensions()
 	if err != nil {
 		return err

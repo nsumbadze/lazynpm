@@ -10,26 +10,28 @@ import (
 
 // AppConfig contains the base configuration fields required for lazynpm.
 type AppConfig struct {
-	Debug         bool   `long:"debug" env:"DEBUG" default:"false"`
-	Version       string `long:"version" env:"VERSION" default:"unversioned"`
-	Commit        string `long:"commit" env:"COMMIT"`
-	BuildDate     string `long:"build-date" env:"BUILD_DATE"`
-	Name          string `long:"name" env:"NAME" default:"lazynpm"`
-	BuildSource   string `long:"build-source" env:"BUILD_SOURCE" default:""`
-	UserConfig    *viper.Viper
-	UserConfigDir string
-	AppState      *AppState
-	paths         pathconfig.PathSet
+	Debug                  bool   `long:"debug" env:"DEBUG" default:"false"`
+	Version                string `long:"version" env:"VERSION" default:"unversioned"`
+	Commit                 string `long:"commit" env:"COMMIT"`
+	BuildDate              string `long:"build-date" env:"BUILD_DATE"`
+	Name                   string `long:"name" env:"NAME" default:"lazynpm"`
+	BuildSource            string `long:"build-source" env:"BUILD_SOURCE" default:""`
+	PackageManagerOverride string
+	UserConfig             *viper.Viper
+	UserConfigDir          string
+	AppState               *AppState
+	paths                  pathconfig.PathSet
 }
 
 type AppConfigOptions struct {
-	Name          string
-	Version       string
-	Commit        string
-	BuildDate     string
-	BuildSource   string
-	DebuggingFlag bool
-	ConfigLoad    ConfigLoadOptions
+	Name                   string
+	Version                string
+	Commit                 string
+	BuildDate              string
+	BuildSource            string
+	DebuggingFlag          bool
+	PackageManagerOverride string
+	ConfigLoad             ConfigLoadOptions
 }
 
 // AppConfigurer interface allows individual app config structs to inherit Fields
@@ -41,6 +43,7 @@ type AppConfigurer interface {
 	GetBuildDate() string
 	GetName() string
 	GetBuildSource() string
+	GetPackageManagerOverride() string
 	GetUserConfig() *viper.Viper
 	GetUserConfigDir() string
 	GetAppState() *AppState
@@ -66,16 +69,17 @@ func NewAppConfig(options AppConfigOptions) (*AppConfig, error) {
 	}
 
 	appConfig := &AppConfig{
-		Name:          name,
-		Version:       options.Version,
-		Commit:        options.Commit,
-		BuildDate:     options.BuildDate,
-		Debug:         debuggingFlag,
-		BuildSource:   options.BuildSource,
-		UserConfig:    loadedConfig.Viper,
-		UserConfigDir: filepath.Dir(loadedConfig.Paths.WriteConfigFile.String()),
-		AppState:      &AppState{},
-		paths:         loadedConfig.Paths,
+		Name:                   name,
+		Version:                options.Version,
+		Commit:                 options.Commit,
+		BuildDate:              options.BuildDate,
+		Debug:                  debuggingFlag,
+		BuildSource:            options.BuildSource,
+		PackageManagerOverride: options.PackageManagerOverride,
+		UserConfig:             loadedConfig.Viper,
+		UserConfigDir:          filepath.Dir(loadedConfig.Paths.WriteConfigFile.String()),
+		AppState:               &AppState{},
+		paths:                  loadedConfig.Paths,
 	}
 
 	if err := appConfig.LoadAppState(); err != nil {
@@ -116,6 +120,10 @@ func (c *AppConfig) GetBuildSource() string {
 	return c.BuildSource
 }
 
+func (c *AppConfig) GetPackageManagerOverride() string {
+	return c.PackageManagerOverride
+}
+
 // GetUserConfig returns the user config
 func (c *AppConfig) GetUserConfig() *viper.Viper {
 	return c.UserConfig
@@ -133,7 +141,8 @@ func (c *AppConfig) GetUserConfigDir() string {
 // GetDefaultConfig returns the application default configuration
 func GetDefaultConfig() []byte {
 	return []byte(
-		`gui:
+		`packageManager: '' # npm, pnpm, or yarn; empty means auto-detect
+gui:
   ## stuff relating to the UI
   scrollHeight: 2
   mouseEvents: true

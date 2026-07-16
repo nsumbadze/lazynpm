@@ -2,7 +2,9 @@ package commands
 
 import (
 	"io/ioutil"
+	"net/http"
 
+	"github.com/jesseduffield/lazynpm/internal/pm"
 	"github.com/jesseduffield/lazynpm/pkg/config"
 	"github.com/jesseduffield/lazynpm/pkg/i18n"
 	"github.com/sirupsen/logrus"
@@ -47,9 +49,12 @@ func NewDummyNpmManager() *NpmManager {
 // NewDummyNpmManagerWithOSCommand creates a new dummy NpmManager for testing
 func NewDummyNpmManagerWithOSCommand(osCommand *OSCommand) *NpmManager {
 	return &NpmManager{
-		Log:       NewDummyLog(),
-		OSCommand: osCommand,
-		Tr:        i18n.NewLocalizer(NewDummyLog()),
-		Config:    NewDummyAppConfig(),
+		Log:         NewDummyLog(),
+		OSCommand:   osCommand,
+		Tr:          i18n.NewLocalizer(NewDummyLog()),
+		Config:      NewDummyAppConfig(),
+		Manager:     pm.NewNPM(),
+		HTTPClient:  http.DefaultClient,
+		RegistryURL: "https://registry.npmjs.org/-/v1/search",
 	}
 }

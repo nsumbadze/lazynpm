@@ -8,6 +8,7 @@ import (
 	"github.com/fatih/color"
 	"github.com/go-errors/errors"
 	"github.com/jesseduffield/gocui"
+	"github.com/jesseduffield/lazynpm/internal/pm"
 	"github.com/jesseduffield/lazynpm/pkg/commands"
 	"github.com/jesseduffield/lazynpm/pkg/gui/presentation"
 	"github.com/jesseduffield/lazynpm/pkg/utils"
@@ -92,7 +93,13 @@ func (gui *Gui) currentPackage() *commands.Package {
 func (gui *Gui) refreshStatePackages() error {
 	// get files to stage
 	var err error
-	gui.State.Packages, err = gui.NpmManager.GetPackages(gui.Config.GetAppState().RecentPackages, gui.State.Packages)
+	recentPackages := gui.Config.GetAppState().RecentPackages
+	if len(recentPackages) > 0 {
+		if err := gui.NpmManager.ConfigureProject(recentPackages[0]); err != nil {
+			return err
+		}
+	}
+	gui.State.Packages, err = gui.NpmManager.GetPackages(recentPackages, gui.State.Packages)
 	if err != nil {
 		return err
 	}
@@ -134,22 +141,32 @@ func (gui *Gui) handleLinkPackage() error {
 		return nil
 	}
 
-	var cmdStr string
 	if selectedPkg == gui.currentPackage() {
 		return gui.surfaceError(errors.New("Cannot link a package to itself"))
 	}
-
+	manager, _, err := gui.packageManagerFor(gui.currentPackage().Path)
+	if err != nil {
+		return err
+	}
+	var args []string
 	if gui.linkPathMap()[selectedPkg.Path] {
-		cmdStr = fmt.Sprintf("npm unlink --no-save %s", selectedPkg.Config.Name)
+		args = []string{"unlink", selectedPkg.Config.Name}
 	} else {
 		if !selectedPkg.LinkedGlobally {
-			cmdStr = fmt.Sprintf("npm link %s", selectedPkg.Path)
+			args = []string{"link", selectedPkg.Path}
 		} else {
-			cmdStr = fmt.Sprintf("npm link %s", selectedPkg.Config.Name)
+			args = []string{"link", selectedPkg.Config.Name}
 		}
 	}
-
-	return gui.newMainCommand(cmdStr, selectedPkg.ID(), newMainCommandOptions{})
+	spec := pm.CommandSpec{
+		Executable: manager.DisplayName(),
+		Args:       args,
+		Dir:        gui.currentPackage().Path,
+		Kind:       pm.CommandKindAdd,
+		Risk:       pm.RiskLevelMedium,
+		Preview:    strings.Join(append([]string{manager.DisplayName()}, args...), " "),
+	}
+	return gui.newMainCommandSpec(spec, selectedPkg.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) handleGlobalLinkPackage(pkg *commands.Package) error {
@@ -157,47 +174,55 @@ func (gui *Gui) handleGlobalLinkPackage(pkg *commands.Package) error {
 		return gui.surfaceError(errors.New("You can only globally link the current package. Hit space on this package to make it the current package."))
 	}
 
-	var cmdStr string
-	if pkg.LinkedGlobally {
-		cmdStr = "npm unlink"
-	} else {
-		cmdStr = "npm link"
+	manager, _, err := gui.packageManagerFor(pkg.Path)
+	if err != nil {
+		return err
 	}
-
-	return gui.newMainCommand(cmdStr, pkg.ID(), newMainCommandOptions{})
+	var args []string
+	if manager.ID() == pm.ManagerIDPNPM {
+		if pkg.LinkedGlobally {
+			args = []string{"remove", "--global", pkg.Config.Name}
+		} else {
+			args = []string{"add", "--global", "."}
+		}
+	} else if pkg.LinkedGlobally {
+		args = []string{"unlink"}
+	} else {
+		args = []string{"link"}
+	}
+	spec := pm.CommandSpec{
+		Executable: manager.DisplayName(),
+		Args:       args,
+		Dir:        pkg.Path,
+		Kind:       pm.CommandKindAdd,
+		Risk:       pm.RiskLevelMedium,
+		Preview:    strings.Join(append([]string{manager.DisplayName()}, args...), " "),
+	}
+	return gui.newMainCommandSpec(spec, pkg.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) handleInstall(pkg *commands.Package) error {
-	var cmdStr string
-	if pkg == gui.currentPackage() {
-		cmdStr = "npm install"
-	} else {
-		cmdStr = "npm install --prefix " + pkg.Path
+	manager, project, err := gui.packageManagerFor(pkg.Path)
+	if err != nil {
+		return err
 	}
-
-	return gui.newMainCommand(cmdStr, pkg.ID(), newMainCommandOptions{})
+	return gui.newMainCommandSpec(manager.Install(project), pkg.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) handlePackageUpdate(pkg *commands.Package) error {
-	var cmdStr string
-	if pkg == gui.currentPackage() {
-		cmdStr = "npm update"
-	} else {
-		cmdStr = "npm update --prefix " + pkg.Path
+	manager, project, err := gui.packageManagerFor(pkg.Path)
+	if err != nil {
+		return err
 	}
-
-	return gui.newMainCommand(cmdStr, pkg.ID(), newMainCommandOptions{})
+	return gui.newMainCommandSpec(manager.UpdateAll(project), pkg.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) handleBuild(pkg *commands.Package) error {
-	var cmdStr string
-	if pkg == gui.currentPackage() {
-		cmdStr = "npm run build"
-	} else {
-		cmdStr = "npm run build --prefix " + pkg.Path
+	manager, project, err := gui.packageManagerFor(pkg.Path)
+	if err != nil {
+		return err
 	}
-
-	return gui.newMainCommand(cmdStr, pkg.ID(), newMainCommandOptions{})
+	return gui.newMainCommandSpec(manager.RunScript(project, pm.NewScriptName("build"), nil), pkg.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) handleOpenPackageConfig(pkg *commands.Package) error {
@@ -256,12 +281,11 @@ func (gui *Gui) handleAddLocalPackage() error {
 }
 
 func (gui *Gui) handlePackPackage(pkg *commands.Package) error {
-	cmdStr := "npm pack"
-	if pkg != gui.currentPackage() {
-		cmdStr = fmt.Sprintf("npm pack %s", pkg.Path)
+	manager, project, err := gui.packageManagerFor(pkg.Path)
+	if err != nil {
+		return err
 	}
-
-	return gui.newMainCommand(cmdStr, pkg.ID(), newMainCommandOptions{})
+	return gui.newMainCommandSpec(manager.Pack(project), pkg.ID(), newMainCommandOptions{})
 }
 
 func (gui *Gui) selectedPackageID() string {
@@ -274,19 +298,26 @@ func (gui *Gui) selectedPackageID() string {
 }
 
 func (gui *Gui) handlePublishPackage(pkg *commands.Package) error {
-	return gui.handlePublish(pkg.Config.Name, pkg.Scoped(), pkg.ID())
+	return gui.handlePublish("", pkg.Scoped(), pkg.ID(), pkg.Path)
 }
 
-func (gui *Gui) handlePublish(name string, scoped bool, id string) error {
-	cmdStr := "npm publish"
+func (gui *Gui) handlePublish(target string, scoped bool, id string, projectPath string) error {
+	manager, project, err := gui.packageManagerFor(projectPath)
+	if err != nil {
+		return err
+	}
+	baseSpec := manager.Publish(project, pm.PublishOptions{})
+	if target != "" {
+		baseSpec.Args = append(baseSpec.Args, target)
+	}
 
-	tagPrompt := func() error {
+	tagPrompt := func(spec pm.CommandSpec) error {
 		return gui.createPromptPanel(gui.g.CurrentView(), "Enter tag name (leave blank for no tag)", "", func(tag string) error {
 			if tag != "" {
-				cmdStr = fmt.Sprintf("%s --tag=%s", cmdStr, tag)
+				spec.Args = append(spec.Args, "--tag", tag)
 			}
-			cmdStr = fmt.Sprintf("%s %s", cmdStr, name)
-			return gui.newMainCommand(cmdStr, id, newMainCommandOptions{})
+			spec.Preview = strings.Join(append([]string{spec.Executable}, spec.Args...), " ")
+			return gui.newMainCommandSpec(spec, id, newMainCommandOptions{})
 		})
 	}
 
@@ -295,23 +326,25 @@ func (gui *Gui) handlePublish(name string, scoped bool, id string) error {
 			{
 				displayStrings: []string{"restricted (default)", utils.ColoredString("--access=restricted", color.FgYellow)},
 				onPress: func() error {
-					cmdStr = fmt.Sprintf("%s --access=restricted", cmdStr)
-					return tagPrompt()
+					spec := baseSpec
+					spec.Args = append(spec.Args, "--access", "restricted")
+					return tagPrompt(spec)
 				},
 			},
 			{
 				displayStrings: []string{"public", utils.ColoredString("--access=public", color.FgYellow)},
 				onPress: func() error {
-					cmdStr = fmt.Sprintf("%s --access=public", cmdStr)
-					return tagPrompt()
+					spec := baseSpec
+					spec.Args = append(spec.Args, "--access", "public")
+					return tagPrompt(spec)
 				},
 			},
 		}
 
-		return gui.createMenu("Set access for publishing scoped package (npm publish)", menuItems, createMenuOptions{showCancel: true})
+		return gui.createMenu("Set access for publishing scoped package", menuItems, createMenuOptions{showCancel: true})
 	}
 
-	return tagPrompt()
+	return tagPrompt(baseSpec)
 }
 
 func (gui *Gui) wrappedPackageHandler(f func(*commands.Package) error) func(*gocui.Gui, *gocui.View) error {

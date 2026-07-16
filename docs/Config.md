@@ -8,6 +8,7 @@ Default path for the config file:
 ## Default
 
 ```yaml
+packageManager: '' # npm, pnpm, or yarn; empty means auto-detect
 gui:
   # stuff relating to the UI
   scrollHeight: 2 # how many lines you scroll by

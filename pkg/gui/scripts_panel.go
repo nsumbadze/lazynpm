@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/jesseduffield/gocui"
+	"github.com/jesseduffield/lazynpm/internal/pm"
 	"github.com/jesseduffield/lazynpm/pkg/commands"
 	"github.com/jesseduffield/lazynpm/pkg/gui/presentation"
 )
@@ -36,8 +37,13 @@ func (gui *Gui) handleScriptSelect(g *gocui.Gui, v *gocui.View) error {
 }
 
 func (gui *Gui) handleRunScript(script *commands.Script) error {
-	return gui.createPromptPanel(gui.getScriptsView(), "run script", fmt.Sprintf("npm run %s", script.Name), func(input string) error {
-		return gui.newMainCommand(input, script.ID(), newMainCommandOptions{})
+	manager, project, err := gui.packageManagerFor(script.ParentPackagePath)
+	if err != nil {
+		return err
+	}
+	initialCommand := manager.RunScript(project, pm.NewScriptName(script.Name), nil).Preview
+	return gui.createPromptPanel(gui.getScriptsView(), "run script", initialCommand, func(input string) error {
+		return gui.newMainCommand(input, script.ID(), newMainCommandOptions{dir: script.ParentPackagePath})
 	})
 }
 

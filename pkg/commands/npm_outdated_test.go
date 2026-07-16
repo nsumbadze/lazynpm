@@ -1,7 +1,9 @@
 package commands
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,6 +28,44 @@ func TestGetAvailableUpdatesAcceptsNpmOutdatedExitStatus(t *testing.T) {
 	}
 	assert.Equal(t, "npm", executable)
 	assert.Equal(t, []string{"outdated", "--json"}, args)
+}
+
+func TestGetAvailableUpdatesUsesPnpmJSONOutput(t *testing.T) {
+	osCommand := NewDummyOSCommand()
+	var executable string
+	var args []string
+	osCommand.SetCommand(func(name string, commandArgs ...string) *exec.Cmd {
+		executable = name
+		args = append([]string(nil), commandArgs...)
+		return exec.Command("sh", "-c", `printf '%s' '{"react":{"current":"18.2.0","wanted":"18.3.1","latest":"19.1.0"}}'; exit 1`)
+	})
+	manager := NewDummyNpmManagerWithOSCommand(osCommand)
+	projectPath := t.TempDir()
+	assert.NoError(t, os.WriteFile(filepath.Join(projectPath, "pnpm-lock.yaml"), []byte("lockfileVersion: 9"), 0600))
+
+	updates, err := manager.GetAvailableUpdates(projectPath)
+
+	if assert.NoError(t, err) {
+		assert.Equal(t, "19.1.0", updates["react"].Latest)
+	}
+	assert.Equal(t, "pnpm", executable)
+	assert.Equal(t, []string{"outdated", "--format=json"}, args)
+}
+
+func TestGetAvailableUpdatesSkipsUnsupportedYarnOutdatedOutput(t *testing.T) {
+	osCommand := NewDummyOSCommand()
+	osCommand.SetCommand(func(_ string, _ ...string) *exec.Cmd {
+		t.Fatal("Yarn update hints must not invoke an npm-only command")
+		return nil
+	})
+	manager := NewDummyNpmManagerWithOSCommand(osCommand)
+	projectPath := t.TempDir()
+	assert.NoError(t, os.WriteFile(filepath.Join(projectPath, "yarn.lock"), []byte(""), 0600))
+
+	updates, err := manager.GetAvailableUpdates(projectPath)
+
+	assert.NoError(t, err)
+	assert.Empty(t, updates)
 }
 
 func TestApplyAvailableUpdatesClearsStaleVersions(t *testing.T) {

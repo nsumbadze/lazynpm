@@ -73,6 +73,11 @@ Call `lazynpm` in your terminal inside a git repository.
 $ lazynpm
 ```
 
+lazynpm detects npm, pnpm, or Yarn from the project's lockfile and
+`packageManager` field. Override detection with `NODE_PKG_MANAGER=yarn lazynpm`
+or `lazynpm --package-manager yarn`. The `packageManager` config option provides
+the same override for every launch.
+
 If you want, you can
 also add an alias for this with `echo "alias lzn='lazynpm'" >> ~/.zshrc` (or
 whichever rc file you're using).

@@ -9,6 +9,7 @@ import (
 	"github.com/fatih/color"
 	"github.com/jesseduffield/gocui"
 	"github.com/jesseduffield/lazynpm/internal/execsafe"
+	"github.com/jesseduffield/lazynpm/internal/pm"
 	"github.com/jesseduffield/lazynpm/pkg/commands"
 	"github.com/jesseduffield/lazynpm/pkg/theme"
 	"github.com/jesseduffield/lazynpm/pkg/utils"
@@ -23,25 +24,29 @@ const (
 )
 
 type packageSearchState struct {
-	Active        bool
-	CommandPrefix string
-	ContextID     string
-	Query         string
-	Results       []commands.NpmPackageSearchResult
-	SelectedLine  int
-	RequestID     uint64
-	Searching     bool
-	SearchError   string
-	WorkerRunning bool
-	mu            sync.Mutex
+	Active         bool
+	Manager        pm.PackageManager
+	Project        pm.ProjectRef
+	DependencyKind string
+	ContextID      string
+	Query          string
+	Results        []commands.NpmPackageSearchResult
+	SelectedLine   int
+	RequestID      uint64
+	Searching      bool
+	SearchError    string
+	WorkerRunning  bool
+	mu             sync.Mutex
 }
 
-func (gui *Gui) createPackageSearchPanel(commandPrefix, contextID string) error {
+func (gui *Gui) createPackageSearchPanel(manager pm.PackageManager, project pm.ProjectRef, dependencyKind, contextID string) error {
 	gui.onNewPopupPanel()
 	state := gui.State.PackageSearch
 	state.mu.Lock()
 	state.Active = true
-	state.CommandPrefix = commandPrefix
+	state.Manager = manager
+	state.Project = project
+	state.DependencyKind = dependencyKind
 	state.ContextID = contextID
 	state.Query = ""
 	state.Results = nil
@@ -111,7 +116,7 @@ func (gui *Gui) layoutPackageSearchPanel(g *gocui.Gui) error {
 	if err != nil && err.Error() != "unknown view" {
 		return err
 	}
-	inputView.Title = "Search npm packages"
+	inputView.Title = "Search registry packages"
 	inputView.FgColor = theme.GocuiDefaultTextColor
 	inputView.Editable = true
 	inputView.Wrap = false
@@ -258,7 +263,9 @@ func (gui *Gui) handlePackageSearchInstall(g *gocui.Gui, v *gocui.View) error {
 		return nil
 	}
 	result := state.Results[state.SelectedLine]
-	commandPrefix := state.CommandPrefix
+	manager := state.Manager
+	project := state.Project
+	dependencyKind := state.DependencyKind
 	contextID := state.ContextID
 	state.mu.Unlock()
 
@@ -269,7 +276,8 @@ func (gui *Gui) handlePackageSearchInstall(g *gocui.Gui, v *gocui.View) error {
 	if err := gui.closePackageSearchPanel(g, v); err != nil {
 		return err
 	}
-	return gui.newMainCommand(fmt.Sprintf("%s %s", commandPrefix, packageName.String()), contextID, newMainCommandOptions{})
+	spec := addDependencySpec(manager, project, dependencyKind, pm.NewDependencySpec(packageName.String()))
+	return gui.newMainCommandSpec(spec, contextID, newMainCommandOptions{})
 }
 
 func (gui *Gui) closePackageSearchPanel(g *gocui.Gui, v *gocui.View) error {
@@ -303,7 +311,7 @@ func (gui *Gui) renderPackageSearchPanelLocked(g *gocui.Gui, state *packageSearc
 	resultsView.Title = packageSearchResultsTitle(state)
 	resultsView.Clear()
 	if state.Query == "" {
-		fmt.Fprint(resultsView, "Type a package name to search the npm registry")
+		fmt.Fprint(resultsView, "Type a package name to search the package registry")
 	} else if state.Searching {
 		fmt.Fprintf(resultsView, "Searching for %s...", utils.ColoredString(state.Query, color.FgCyan))
 	} else if state.SearchError != "" {

@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/jesseduffield/lazynpm/workflows/Continuous%20Integration/badge.svg) [![Go Report Card](https://goreportcard.com/badge/github.com/jesseduffield/lazynpm)](https://goreportcard.com/report/github.com/jesseduffield/lazynpm) [![GolangCI](https://golangci.com/badges/github.com/jesseduffield/lazynpm.svg)](https://golangci.com) [![GoDoc](https://godoc.org/github.com/jesseduffield/lazynpm?status.svg)](http://godoc.org/github.com/jesseduffield/lazynpm) [![GitHub tag](https://img.shields.io/github/tag/jesseduffield/lazynpm.svg)]() [![TODOs](https://badgen.net/https/api.tickgit.com/badgen/github.com/jesseduffield/lazynpm)](https://www.tickgit.com/browse?repo=github.com/jesseduffield/lazynpm)
 
-A simple terminal UI for npm commands, written in Go with the [gocui](https://github.com/jroimartin/gocui "gocui") library.
+A terminal UI for npm, pnpm, and Yarn workflows, written in Go with the [gocui](https://github.com/jroimartin/gocui "gocui") library.
 
 This repository is `nsumbadze`'s maintained fork of [`jesseduffield/lazynpm`](https://github.com/jesseduffield/lazynpm). The binary remains `lazynpm`.
 
@@ -23,6 +23,9 @@ lazynpm is the younger brother of lazygit and lazydocker, and has learnt from bo
   - [Homebrew](#homebrew)
   - [Go](#go)
 - [Usage](#usage)
+  - [Package manager support](#package-manager-support)
+  - [Registry package search](#registry-package-search)
+  - [Available dependency updates](#available-dependency-updates)
   - [Keybindings](#keybindings)
   - [Changing directory on exit](#changing-directory-on-exit)
 - [Configuration](#configuration)
@@ -73,14 +76,55 @@ Call `lazynpm` in your terminal inside a git repository.
 $ lazynpm
 ```
 
-lazynpm detects npm, pnpm, or Yarn from the project's lockfile and
-`packageManager` field. Override detection with `NODE_PKG_MANAGER=yarn lazynpm`
-or `lazynpm --package-manager yarn`. The `packageManager` config option provides
-the same override for every launch.
-
 If you want, you can
 also add an alias for this with `echo "alias lzn='lazynpm'" >> ~/.zshrc` (or
 whichever rc file you're using).
+
+### Package manager support
+
+lazynpm supports npm, pnpm, Yarn Classic, and modern Yarn projects. It detects
+the package manager from lockfiles, workspace files, and the `packageManager`
+field in `package.json`. If conflicting project files are present, lazynpm
+falls back to npm.
+
+You can override automatic detection in descending precedence:
+
+1. CLI option: `lazynpm --package-manager pnpm`
+2. Environment variable: `NODE_PKG_MANAGER=yarn lazynpm`
+3. User config: `packageManager: npm`
+4. Project lockfiles or `packageManager` metadata
+5. npm as the default
+
+The selected manager is used for installing, adding, removing, updating,
+linking, running scripts, packing, and publishing packages. Bun project files
+are detected, but Bun command execution is not supported yet.
+
+See the [configuration docs](docs/Config.md#package-manager-selection) for the
+config file option and detection details.
+
+### Registry package search
+
+Press <kbd>n</kbd> in the Dependencies panel, choose the dependency type, and
+start typing to search the package registry. Use <kbd>↑</kbd>/<kbd>↓</kbd> or
+<kbd>Ctrl-p</kbd>/<kbd>Ctrl-n</kbd> to navigate, <kbd>Enter</kbd> to install the
+selected package, and <kbd>Esc</kbd> to close the search. The Packages panel
+offers the same registry search alongside the existing local-package option.
+
+The search talks directly to the registry API, so it works in pnpm and Yarn
+projects without invoking the npm CLI.
+
+![Registry package search](docs/resources/package-search.png)
+
+### Available dependency updates
+
+The Dependencies panel loads available versions in the background. When an
+update exists, the dependency row shows the latest version; selecting it shows
+both the wanted and latest versions in the details panel. Results are cached
+for five minutes. Press <kbd>R</kbd> to refresh them immediately.
+
+Structured update hints are available for npm and pnpm projects. Yarn projects
+continue to support normal package operations, but do not show update hints
+because modern Yarn does not provide an equivalent structured outdated command.
 
 ### Keybindings
 
@@ -117,6 +161,9 @@ Check out the [configuration docs](docs/Config.md).
 
 ## Cool features
 
+- automatically detect and use npm, pnpm, or Yarn
+- search the package registry when adding dependencies or packages
+- show wanted and latest dependency versions in the TUI
 - easily link packages and see which packages are linked
 - pack packages and install from tarballs
 - instantly know which dependencies are behind (or ahead) based on semver

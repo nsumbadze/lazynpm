@@ -149,6 +149,38 @@ keybinding:
     pickBothHunks: 'b'
 ```
 
+## Package manager selection
+
+The top-level `packageManager` option overrides project auto-detection for all
+launches using this config file:
+
+```yaml
+packageManager: pnpm # npm, pnpm, or yarn
+```
+
+Leave it empty to detect the manager from `package-lock.json`,
+`npm-shrinkwrap.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `yarn.lock`,
+`.yarnrc.yml`, or the `packageManager` field in `package.json`.
+
+Selection uses this precedence:
+
+1. `--package-manager`
+2. `NODE_PKG_MANAGER`
+3. `packageManager` in this config file
+4. Project files and package metadata
+5. npm as the default
+
+For one launch, use either override form:
+
+```sh
+lazynpm --package-manager yarn
+NODE_PKG_MANAGER=pnpm lazynpm
+```
+
+Supported values are `npm`, `pnpm`, and `yarn`. Yarn Classic and modern Yarn
+are distinguished using `.yarnrc.yml` and the version in the `packageManager`
+field. Bun lockfiles are recognized, but Bun execution is not supported yet.
+
 ## Platform Defaults
 
 ### Windows

@@ -10,6 +10,9 @@ import (
 	"testing"
 
 	"github.com/creack/pty"
+	"github.com/jesseduffield/lazynpm/internal/pm"
+	"github.com/jesseduffield/lazynpm/pkg/commands"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestStartPtyCommandSetsSizeBeforeProcessStarts(t *testing.T) {
@@ -30,4 +33,26 @@ func TestStartPtyCommandSetsSizeBeforeProcessStarts(t *testing.T) {
 	if got := strings.TrimSpace(output); got != "17 61" {
 		t.Fatalf("expected child to start with a 17x61 terminal, got %q", got)
 	}
+}
+
+func TestPrepareMainCommandSpecPreservesArgvAndWorkingDirectory(t *testing.T) {
+	osCommand := commands.NewDummyOSCommand()
+	var executable string
+	var args []string
+	osCommand.SetCommand(func(name string, commandArgs ...string) *exec.Cmd {
+		executable = name
+		args = append([]string(nil), commandArgs...)
+		return exec.Command("true")
+	})
+	spec := pm.CommandSpec{
+		Executable: "pnpm",
+		Args:       []string{"add", "package with spaces"},
+		Dir:        "/workspace/app",
+	}
+
+	cmd := prepareMainCommandSpec(osCommand, spec)
+
+	assert.Equal(t, "pnpm", executable)
+	assert.Equal(t, []string{"add", "package with spaces"}, args)
+	assert.Equal(t, "/workspace/app", cmd.Dir)
 }

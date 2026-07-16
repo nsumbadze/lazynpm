@@ -20,6 +20,10 @@ func TestGetAvailableUpdatesAcceptsNpmOutdatedExitStatus(t *testing.T) {
 	})
 	manager := NewDummyNpmManagerWithOSCommand(osCommand)
 	projectPath := t.TempDir()
+	var commandDir string
+	osCommand.SetBeforeExecuteCmd(func(cmd *exec.Cmd) {
+		commandDir = cmd.Dir
+	})
 
 	updates, err := manager.GetAvailableUpdates(projectPath)
 
@@ -28,6 +32,16 @@ func TestGetAvailableUpdatesAcceptsNpmOutdatedExitStatus(t *testing.T) {
 	}
 	assert.Equal(t, "npm", executable)
 	assert.Equal(t, []string{"outdated", "--json"}, args)
+	assert.Equal(t, projectPath, commandDir)
+}
+
+func TestParseAvailableUpdatesHandlesEmptyAndInvalidOutput(t *testing.T) {
+	updates, err := parseAvailableUpdates("  \n")
+	assert.NoError(t, err)
+	assert.Empty(t, updates)
+
+	_, err = parseAvailableUpdates("not-json")
+	assert.EqualError(t, err, "parse outdated results: invalid character 'o' in literal null (expecting 'u')")
 }
 
 func TestGetAvailableUpdatesUsesPnpmJSONOutput(t *testing.T) {

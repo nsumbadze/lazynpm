@@ -154,12 +154,30 @@ func (gui *Gui) bindPackageSearchKeys(g *gocui.Gui) {
 }
 
 func (gui *Gui) handlePackageSearchQueryChange(rawQuery string) {
-	query := strings.TrimSpace(rawQuery)
 	state := gui.State.PackageSearch
 	state.mu.Lock()
-	if !state.Active || query == state.Query {
+	changed, startWorker := applyPackageSearchQueryChange(state, rawQuery)
+	if !changed {
 		state.mu.Unlock()
 		return
+	}
+	query := state.Query
+	state.mu.Unlock()
+
+	gui.renderPackageSearchPanel(gui.g)
+	if query == "" {
+		return
+	}
+
+	if startWorker {
+		go gui.runPackageSearchWorker()
+	}
+}
+
+func applyPackageSearchQueryChange(state *packageSearchState, rawQuery string) (bool, bool) {
+	query := strings.TrimSpace(rawQuery)
+	if !state.Active || query == state.Query {
+		return false, false
 	}
 	state.Query = query
 	state.RequestID++
@@ -171,16 +189,7 @@ func (gui *Gui) handlePackageSearchQueryChange(rawQuery string) {
 	if startWorker {
 		state.WorkerRunning = true
 	}
-	state.mu.Unlock()
-
-	gui.renderPackageSearchPanel(gui.g)
-	if query == "" {
-		return
-	}
-
-	if startWorker {
-		go gui.runPackageSearchWorker()
-	}
+	return true, startWorker
 }
 
 func (gui *Gui) runPackageSearchWorker() {
@@ -244,15 +253,23 @@ func (gui *Gui) movePackageSearchSelection(g *gocui.Gui, change int) error {
 	if len(state.Results) == 0 {
 		return nil
 	}
-	state.SelectedLine += change
-	if state.SelectedLine < 0 {
-		state.SelectedLine = 0
-	}
-	if state.SelectedLine >= len(state.Results) {
-		state.SelectedLine = len(state.Results) - 1
-	}
+	state.SelectedLine = movePackageSearchSelectionIndex(state.SelectedLine, len(state.Results), change)
 	gui.renderPackageSearchPanelLocked(g, state)
 	return nil
+}
+
+func movePackageSearchSelectionIndex(selectedLine, resultCount, change int) int {
+	if resultCount == 0 {
+		return 0
+	}
+	selectedLine += change
+	if selectedLine < 0 {
+		return 0
+	}
+	if selectedLine >= resultCount {
+		return resultCount - 1
+	}
+	return selectedLine
 }
 
 func (gui *Gui) handlePackageSearchInstall(g *gocui.Gui, v *gocui.View) error {
@@ -269,15 +286,22 @@ func (gui *Gui) handlePackageSearchInstall(g *gocui.Gui, v *gocui.View) error {
 	contextID := state.ContextID
 	state.mu.Unlock()
 
-	packageName, err := execsafe.ValidatePackageName(result.Name)
+	spec, err := packageSearchInstallSpec(manager, project, dependencyKind, result)
 	if err != nil {
 		return err
 	}
 	if err := gui.closePackageSearchPanel(g, v); err != nil {
 		return err
 	}
-	spec := addDependencySpec(manager, project, dependencyKind, pm.NewDependencySpec(packageName.String()))
 	return gui.newMainCommandSpec(spec, contextID, newMainCommandOptions{})
+}
+
+func packageSearchInstallSpec(manager pm.PackageManager, project pm.ProjectRef, dependencyKind string, result commands.NpmPackageSearchResult) (pm.CommandSpec, error) {
+	packageName, err := execsafe.ValidatePackageName(result.Name)
+	if err != nil {
+		return pm.CommandSpec{}, err
+	}
+	return addDependencySpec(manager, project, dependencyKind, pm.NewDependencySpec(packageName.String())), nil
 }
 
 func (gui *Gui) closePackageSearchPanel(g *gocui.Gui, v *gocui.View) error {

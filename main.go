@@ -38,7 +38,7 @@ func main() {
 	flaggy.String(&configFilePath, "", "config-file", "Path to a configuration file override")
 
 	packageManagerFlag := ""
-	flaggy.String(&packageManagerFlag, "", "package-manager", "Package manager override: npm, pnpm, or yarn")
+	registerPackageManagerFlag(flaggy.DefaultParser, &packageManagerFlag)
 
 	flaggy.Parse()
 
@@ -88,4 +88,8 @@ func main() {
 
 		log.Fatal(fmt.Sprintf("%s\n\n%s", app.Tr.SLocalize("ErrorOccurred"), stackTrace))
 	}
+}
+
+func registerPackageManagerFlag(parser *flaggy.Parser, target *string) {
+	parser.String(target, "", "package-manager", "Package manager override: npm, pnpm, or yarn")
 }

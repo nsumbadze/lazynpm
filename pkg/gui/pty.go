@@ -24,9 +24,14 @@ type newMainCommandOptions struct {
 }
 
 func (gui *Gui) newMainCommandSpec(spec pm.CommandSpec, contextKey string, opts newMainCommandOptions) error {
-	cmd := gui.OSCommand.PrepareSubProcess(spec.Executable, spec.Args...)
-	cmd.Dir = spec.Dir
+	cmd := prepareMainCommandSpec(gui.OSCommand, spec)
 	return gui.newMainCommandWithExecutable(cmd, spec.Preview, contextKey, opts)
+}
+
+func prepareMainCommandSpec(osCommand *commands.OSCommand, spec pm.CommandSpec) *exec.Cmd {
+	cmd := osCommand.PrepareSubProcess(spec.Executable, spec.Args...)
+	cmd.Dir = spec.Dir
+	return cmd
 }
 
 func ptySize(view *gocui.View) *pty.Winsize {

@@ -18,15 +18,10 @@ func (gui *Gui) requestAvailableUpdates(force bool) {
 
 	state := gui.State
 	projectPath := gui.currentPackage().Path
-	if state.UpdatesLoading || (!force && state.UpdatesPath == projectPath && time.Since(state.UpdatesCheckedAt) < availableUpdatesTTL) {
+	if !beginAvailableUpdatesRequest(state, projectPath, force, time.Now()) {
 		gui.RefreshMutex.Unlock()
 		return
 	}
-	if state.UpdatesPath != projectPath {
-		state.AvailableUpdates = map[string]commands.DependencyUpdate{}
-	}
-	state.UpdatesPath = projectPath
-	state.UpdatesLoading = true
 	gui.RefreshMutex.Unlock()
 
 	go func() {
@@ -38,20 +33,43 @@ func (gui *Gui) requestAvailableUpdates(force bool) {
 				return nil
 			}
 
-			state.UpdatesLoading = false
-			state.UpdatesCheckedAt = time.Now()
 			if err != nil {
+				finishAvailableUpdatesRequest(state, projectPath, "", nil, time.Now())
 				gui.Log.WithError(err).Warn("unable to load available dependency updates")
 				return nil
 			}
-			if len(state.Packages) == 0 || gui.currentPackage().Path != projectPath {
+			currentPath := ""
+			if len(state.Packages) > 0 {
+				currentPath = gui.currentPackage().Path
+			}
+			if !finishAvailableUpdatesRequest(state, projectPath, currentPath, updates, time.Now()) {
 				return nil
 			}
-
-			state.AvailableUpdates = updates
-			commands.ApplyAvailableUpdates(state.Deps, updates)
 			gui.refreshDepsView()
 			return nil
 		})
 	}()
+}
+
+func beginAvailableUpdatesRequest(state *guiState, projectPath string, force bool, now time.Time) bool {
+	if state.UpdatesLoading || (!force && state.UpdatesPath == projectPath && now.Sub(state.UpdatesCheckedAt) < availableUpdatesTTL) {
+		return false
+	}
+	if state.UpdatesPath != projectPath {
+		state.AvailableUpdates = map[string]commands.DependencyUpdate{}
+	}
+	state.UpdatesPath = projectPath
+	state.UpdatesLoading = true
+	return true
+}
+
+func finishAvailableUpdatesRequest(state *guiState, requestedPath, currentPath string, updates map[string]commands.DependencyUpdate, now time.Time) bool {
+	state.UpdatesLoading = false
+	state.UpdatesCheckedAt = now
+	if currentPath == "" || currentPath != requestedPath {
+		return false
+	}
+	state.AvailableUpdates = updates
+	commands.ApplyAvailableUpdates(state.Deps, updates)
+	return true
 }

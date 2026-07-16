@@ -144,28 +144,16 @@ func (gui *Gui) handleLinkPackage() error {
 	if selectedPkg == gui.currentPackage() {
 		return gui.surfaceError(errors.New("Cannot link a package to itself"))
 	}
-	manager, _, err := gui.packageManagerFor(gui.currentPackage().Path)
+	manager, project, err := gui.packageManagerFor(gui.currentPackage().Path)
 	if err != nil {
 		return err
 	}
-	var args []string
-	if gui.linkPathMap()[selectedPkg.Path] {
-		args = []string{"unlink", selectedPkg.Config.Name}
-	} else {
-		if !selectedPkg.LinkedGlobally {
-			args = []string{"link", selectedPkg.Path}
-		} else {
-			args = []string{"link", selectedPkg.Config.Name}
-		}
+	linked := gui.linkPathMap()[selectedPkg.Path]
+	target := selectedPkg.Config.Name
+	if !selectedPkg.LinkedGlobally {
+		target = selectedPkg.Path
 	}
-	spec := pm.CommandSpec{
-		Executable: manager.DisplayName(),
-		Args:       args,
-		Dir:        gui.currentPackage().Path,
-		Kind:       pm.CommandKindAdd,
-		Risk:       pm.RiskLevelMedium,
-		Preview:    strings.Join(append([]string{manager.DisplayName()}, args...), " "),
-	}
+	spec := linkPackageSpec(manager, project, selectedPkg.Config.Name, target, linked)
 	return gui.newMainCommandSpec(spec, selectedPkg.ID(), newMainCommandOptions{})
 }
 
@@ -174,30 +162,11 @@ func (gui *Gui) handleGlobalLinkPackage(pkg *commands.Package) error {
 		return gui.surfaceError(errors.New("You can only globally link the current package. Hit space on this package to make it the current package."))
 	}
 
-	manager, _, err := gui.packageManagerFor(pkg.Path)
+	manager, project, err := gui.packageManagerFor(pkg.Path)
 	if err != nil {
 		return err
 	}
-	var args []string
-	if manager.ID() == pm.ManagerIDPNPM {
-		if pkg.LinkedGlobally {
-			args = []string{"remove", "--global", pkg.Config.Name}
-		} else {
-			args = []string{"add", "--global", "."}
-		}
-	} else if pkg.LinkedGlobally {
-		args = []string{"unlink"}
-	} else {
-		args = []string{"link"}
-	}
-	spec := pm.CommandSpec{
-		Executable: manager.DisplayName(),
-		Args:       args,
-		Dir:        pkg.Path,
-		Kind:       pm.CommandKindAdd,
-		Risk:       pm.RiskLevelMedium,
-		Preview:    strings.Join(append([]string{manager.DisplayName()}, args...), " "),
-	}
+	spec := globalLinkPackageSpec(manager, project, pkg.Config.Name, pkg.LinkedGlobally)
 	return gui.newMainCommandSpec(spec, pkg.ID(), newMainCommandOptions{})
 }
 
@@ -306,17 +275,9 @@ func (gui *Gui) handlePublish(target string, scoped bool, id string, projectPath
 	if err != nil {
 		return err
 	}
-	baseSpec := manager.Publish(project, pm.PublishOptions{})
-	if target != "" {
-		baseSpec.Args = append(baseSpec.Args, target)
-	}
-
-	tagPrompt := func(spec pm.CommandSpec) error {
+	tagPrompt := func(access string) error {
 		return gui.createPromptPanel(gui.g.CurrentView(), "Enter tag name (leave blank for no tag)", "", func(tag string) error {
-			if tag != "" {
-				spec.Args = append(spec.Args, "--tag", tag)
-			}
-			spec.Preview = strings.Join(append([]string{spec.Executable}, spec.Args...), " ")
+			spec := publishPackageSpec(manager, project, target, access, tag)
 			return gui.newMainCommandSpec(spec, id, newMainCommandOptions{})
 		})
 	}
@@ -326,17 +287,13 @@ func (gui *Gui) handlePublish(target string, scoped bool, id string, projectPath
 			{
 				displayStrings: []string{"restricted (default)", utils.ColoredString("--access=restricted", color.FgYellow)},
 				onPress: func() error {
-					spec := baseSpec
-					spec.Args = append(spec.Args, "--access", "restricted")
-					return tagPrompt(spec)
+					return tagPrompt("restricted")
 				},
 			},
 			{
 				displayStrings: []string{"public", utils.ColoredString("--access=public", color.FgYellow)},
 				onPress: func() error {
-					spec := baseSpec
-					spec.Args = append(spec.Args, "--access", "public")
-					return tagPrompt(spec)
+					return tagPrompt("public")
 				},
 			},
 		}
@@ -344,7 +301,7 @@ func (gui *Gui) handlePublish(target string, scoped bool, id string, projectPath
 		return gui.createMenu("Set access for publishing scoped package", menuItems, createMenuOptions{showCancel: true})
 	}
 
-	return tagPrompt(baseSpec)
+	return tagPrompt("")
 }
 
 func (gui *Gui) wrappedPackageHandler(f func(*commands.Package) error) func(*gocui.Gui, *gocui.View) error {

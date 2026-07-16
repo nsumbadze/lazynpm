@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -50,6 +51,42 @@ func TestSearchPackagesReturnsRegistryFailure(t *testing.T) {
 	_, err := manager.SearchPackages("react", 7)
 
 	assert.EqualError(t, err, "search package registry: 503 Service Unavailable")
+}
+
+func TestSearchPackagesReturnsTransportFailure(t *testing.T) {
+	manager := NewDummyNpmManager()
+	manager.HTTPClient = &http.Client{Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
+		return nil, errors.New("network unavailable")
+	})}
+
+	_, err := manager.SearchPackages("react", 7)
+
+	assert.EqualError(t, err, "search package registry: Get \"https://registry.npmjs.org/-/v1/search?size=7&text=react\": network unavailable")
+}
+
+func TestSearchPackagesSkipsBlankQueries(t *testing.T) {
+	manager := NewDummyNpmManager()
+	manager.HTTPClient = &http.Client{Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
+		t.Fatal("blank searches must not call the registry")
+		return nil, nil
+	})}
+
+	results, err := manager.SearchPackages("   ", 0)
+
+	assert.NoError(t, err)
+	assert.Empty(t, results)
+}
+
+func TestSearchPackagesUsesDefaultLimit(t *testing.T) {
+	manager := NewDummyNpmManager()
+	manager.HTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		assert.Equal(t, "25", request.URL.Query().Get("size"))
+		return searchResponse(http.StatusOK, `{"objects":[]}`), nil
+	})}
+
+	_, err := manager.SearchPackages("react", 0)
+
+	assert.NoError(t, err)
 }
 
 func TestParseNpmPackageSearchResults(t *testing.T) {

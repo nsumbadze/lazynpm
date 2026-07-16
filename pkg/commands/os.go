@@ -106,8 +106,21 @@ func (c *OSCommand) RunExecutableWithOutput(cmd *exec.Cmd) (string, error) {
 // structured output is not polluted by warnings written to stderr. If the
 // command fails, stderr is included to preserve the useful error message.
 func (c *OSCommand) RunExecutableWithStdout(cmd *exec.Cmd) (string, error) {
+	return c.RunExecutableWithStdoutAllowExitCodes(cmd)
+}
+
+// RunExecutableWithStdoutAllowExitCodes treats selected non-zero exit codes as
+// successful while retaining RunExecutableWithStdout's stderr behavior.
+func (c *OSCommand) RunExecutableWithStdoutAllowExitCodes(cmd *exec.Cmd, allowedExitCodes ...int) (string, error) {
 	c.beforeExecuteCmd(cmd)
 	output, err := cmd.Output()
+	if exitError, ok := err.(*exec.ExitError); ok {
+		for _, allowedExitCode := range allowedExitCodes {
+			if exitError.ExitCode() == allowedExitCode {
+				return sanitisedCommandOutput(output, nil)
+			}
+		}
+	}
 	if exitError, ok := err.(*exec.ExitError); ok && len(exitError.Stderr) > 0 {
 		output = append(output, exitError.Stderr...)
 	}

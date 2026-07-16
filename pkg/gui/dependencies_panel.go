@@ -29,6 +29,12 @@ func (gui *Gui) handleDepSelect(g *gocui.Gui, v *gocui.View) error {
 	if dep.PackageConfig != nil {
 		summary := presentation.PackageSummary(*dep.PackageConfig)
 		summary = fmt.Sprintf("%s\nConstraint: %s", summary, utils.ColoredString(dep.Constraint, color.FgMagenta))
+		if dep.WantedVersion != "" {
+			summary = fmt.Sprintf("%s\nWanted: %s", summary, utils.ColoredString(dep.WantedVersion, color.FgGreen))
+		}
+		if dep.LatestVersion != "" {
+			summary = fmt.Sprintf("%s\nLatest: %s", summary, utils.ColoredString(dep.LatestVersion, color.FgYellow))
+		}
 		summary = fmt.Sprintf("%s\nType: %s", summary, utils.ColoredString(dep.KindKey(), presentation.KindColor(dep.Kind)))
 		if dep.Linked() {
 			summary = fmt.Sprintf("%s\nLinked to: %s", summary, utils.ColoredString(dep.LinkPath, color.FgCyan))

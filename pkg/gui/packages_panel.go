@@ -101,6 +101,9 @@ func (gui *Gui) refreshStatePackages() error {
 	if err != nil {
 		return err
 	}
+	if gui.State.UpdatesPath == gui.currentPackage().Path {
+		commands.ApplyAvailableUpdates(gui.State.Deps, gui.State.AvailableUpdates)
+	}
 
 	gui.State.Tarballs, err = gui.NpmManager.GetTarballs(gui.currentPackage())
 	if err != nil {

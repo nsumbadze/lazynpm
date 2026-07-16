@@ -16,6 +16,7 @@ type dependencyDisplayRow struct {
 	constraint        string
 	localVersion      string
 	localVersionColor color.Attribute
+	latestVersion     string
 }
 
 func GetDependencyListDisplayStrings(dependencies []*commands.Dependency, commandMap commands.CommandViewMap, availableWidth int) [][]string {
@@ -24,7 +25,8 @@ func GetDependencyListDisplayStrings(dependencies []*commands.Dependency, comman
 		rows[i] = dependencyDisplayValues(dependency, commandMap[dependency.ID()])
 	}
 
-	nameWidth, constraintWidth, localVersionWidth := dependencyColumnWidths(rows, availableWidth)
+	nameWidth, constraintWidth, localVersionWidth, latestVersionWidth := dependencyColumnWidths(rows, availableWidth)
+	showLatestVersion := latestVersionWidth > 0
 	lines := make([][]string, len(rows))
 	for i, row := range rows {
 		lines[i] = []string{
@@ -32,6 +34,9 @@ func GetDependencyListDisplayStrings(dependencies []*commands.Dependency, comman
 			utils.ColoredString(utils.TruncateWithEllipsis(row.name, nameWidth), KindColor(dependencies[i].Kind)),
 			utils.ColoredString(utils.TruncateWithEllipsis(row.constraint, constraintWidth), color.FgMagenta),
 			utils.ColoredString(utils.TruncateWithEllipsis(row.localVersion, localVersionWidth), row.localVersionColor),
+		}
+		if showLatestVersion {
+			lines[i] = append(lines[i], utils.ColoredString(utils.TruncateWithEllipsis(row.latestVersion, latestVersionWidth), color.FgYellow))
 		}
 	}
 
@@ -63,10 +68,18 @@ func dependencyDisplayValues(dependency *commands.Dependency, commandView *comma
 		constraint:        dependency.Constraint,
 		localVersion:      localVersion,
 		localVersionColor: localVersionColor,
+		latestVersion:     availableUpdateDisplay(dependency),
 	}
 }
 
-func dependencyColumnWidths(rows []dependencyDisplayRow, availableWidth int) (int, int, int) {
+func availableUpdateDisplay(dependency *commands.Dependency) string {
+	if dependency.LatestVersion == "" {
+		return ""
+	}
+	return "→ " + dependency.LatestVersion
+}
+
+func dependencyColumnWidths(rows []dependencyDisplayRow, availableWidth int) (int, int, int, int) {
 	if availableWidth < 1 {
 		availableWidth = 70
 	}
@@ -75,11 +88,13 @@ func dependencyColumnWidths(rows []dependencyDisplayRow, availableWidth int) (in
 	nameWidth := 1
 	constraintWidth := 1
 	localVersionWidth := 1
+	latestVersionWidth := 0
 	for _, row := range rows {
 		statusWidth = maxDisplayWidth(statusWidth, utils.Decolorise(row.status))
 		nameWidth = maxDisplayWidth(nameWidth, row.name)
 		constraintWidth = maxDisplayWidth(constraintWidth, row.constraint)
 		localVersionWidth = maxDisplayWidth(localVersionWidth, row.localVersion)
+		latestVersionWidth = maxDisplayWidth(latestVersionWidth, row.latestVersion)
 	}
 
 	// Linked paths can be arbitrarily long. Keep their column useful without
@@ -93,15 +108,18 @@ func dependencyColumnWidths(rows []dependencyDisplayRow, availableWidth int) (in
 	}
 
 	separatorWidth := 2
+	if latestVersionWidth > 0 {
+		separatorWidth++
+	}
 	if statusWidth > 0 {
 		separatorWidth++
 	}
 	totalWidth := func() int {
-		return statusWidth + nameWidth + constraintWidth + localVersionWidth + separatorWidth
+		return statusWidth + nameWidth + constraintWidth + localVersionWidth + latestVersionWidth + separatorWidth
 	}
 
-	minimums := []int{8, 6, minDisplayWidth(localVersionWidth, 7)}
-	widths := []*int{&nameWidth, &constraintWidth, &localVersionWidth}
+	minimums := []int{8, 6, minDisplayWidth(localVersionWidth, 7), minDisplayWidth(latestVersionWidth, 7)}
+	widths := []*int{&nameWidth, &constraintWidth, &localVersionWidth, &latestVersionWidth}
 	for totalWidth() > availableWidth {
 		widestIndex := -1
 		widestFlexibleWidth := 0
@@ -119,7 +137,7 @@ func dependencyColumnWidths(rows []dependencyDisplayRow, availableWidth int) (in
 		*selectedWidth = *selectedWidth - 1
 	}
 
-	return nameWidth, constraintWidth, localVersionWidth
+	return nameWidth, constraintWidth, localVersionWidth, latestVersionWidth
 }
 
 func maxDisplayWidth(current int, value string) int {
